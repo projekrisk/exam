@@ -702,6 +702,15 @@ class ExamController extends Controller
         $objectiveCount = $objectiveQuestions->count();
         $essayCount = $questions->where('type', 'uraian')->count();
 
+        $pgQuestions = $questions->where('type', 'pg');
+        $typeWeights = [
+            'pg' => (float) $pgQuestions->sum('weight'),
+            'pg_kompleks' => (float) $questions->where('type', 'pg_kompleks')->sum('weight'),
+            'menjodohkan' => (float) $questions->where('type', 'menjodohkan')->sum('weight'),
+            'benar_salah' => (float) $questions->where('type', 'benar_salah')->sum('weight'),
+            'uraian' => (float) $questions->where('type', 'uraian')->sum('weight'),
+        ];
+
         $attempts = ExamAttempt::with(['student', 'answers'])
             ->where('exam_id', $exam->id)
             ->get()
@@ -721,17 +730,28 @@ class ExamController extends Controller
             })
             ->values();
 
-        $rows = $attempts->map(function (ExamAttempt $attempt) use ($objectiveQuestions, $objectiveCount, $totalQuestions) {
+        $rows = $attempts->map(function (ExamAttempt $attempt) use ($questions, $pgQuestions, $totalQuestions) {
             $answersByQ = $attempt->answers->keyBy('question_id');
             $answeredCount = $attempt->answers->filter(fn ($a) => ! empty($a->answer_data))->count();
 
-            $objectiveCorrect = 0;
-            foreach ($objectiveQuestions as $q) {
+            $pgCorrect = 0;
+            foreach ($pgQuestions as $q) {
                 $ans = $answersByQ->get($q->id);
                 if ($ans && (float) $ans->score >= (float) $q->weight && (float) $q->weight > 0) {
-                    $objectiveCorrect++;
+                    $pgCorrect++;
                 }
             }
+
+            $sumByType = function (string $type) use ($questions, $answersByQ): float {
+                $sum = 0.0;
+                foreach ($questions->where('type', $type) as $q) {
+                    $ans = $answersByQ->get($q->id);
+                    if ($ans) {
+                        $sum += (float) $ans->score;
+                    }
+                }
+                return $sum;
+            };
 
             $statusLabel = match ($attempt->status) {
                 'submitted' => 'Selesai',
@@ -746,10 +766,12 @@ class ExamController extends Controller
                 'kelas' => $attempt->student->kelas ?? '-',
                 'ruang' => $attempt->student->ruang ?: '-',
                 'answered_count' => $answeredCount,
-                'objective_correct' => $objectiveCorrect,
-                'objective_wrong' => max(0, $objectiveCount - $objectiveCorrect),
-                'objective_score' => (float) $attempt->objective_score,
-                'essay_score' => (float) $attempt->essay_score,
+                'pg_correct' => $pgCorrect,
+                'pg_score' => $sumByType('pg'),
+                'pgk_score' => $sumByType('pg_kompleks'),
+                'match_score' => $sumByType('menjodohkan'),
+                'bs_score' => $sumByType('benar_salah'),
+                'essay_score' => $sumByType('uraian'),
                 'violation_count' => (int) $attempt->violation_count,
                 'status_label' => $statusLabel,
                 'grading_label' => $attempt->grading_status === 'final' ? 'Selesai Dinilai' : 'Menunggu Koreksi',
@@ -764,6 +786,9 @@ class ExamController extends Controller
             'total_questions' => $totalQuestions,
             'objective_count' => $objectiveCount,
             'essay_count' => $essayCount,
+            'pg_count' => $pgQuestions->count(),
+            'type_weights' => $typeWeights,
+            'has_type_breakdown' => true,
             'max_violations' => (int) $exam->max_violations,
         ], $rows);
 

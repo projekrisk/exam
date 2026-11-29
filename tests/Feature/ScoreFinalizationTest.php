@@ -152,6 +152,23 @@ class ScoreFinalizationTest extends TestCase
             'is_ready' => true,
         ]);
 
+        $qPg = \App\Models\Question::create([
+            'question_bank_id' => $bank->id,
+            'type' => 'pg',
+            'question_text' => 'PG 1',
+            'options' => [['key' => 'A', 'text' => 'Benar', 'is_correct' => true]],
+            'weight' => 75,
+            'order_no' => 1,
+        ]);
+        $qUraian = \App\Models\Question::create([
+            'question_bank_id' => $bank->id,
+            'type' => 'uraian',
+            'question_text' => 'Uraian 1',
+            'options' => ['mode' => 'auto_text', 'accepted_answers' => ['jakarta']],
+            'weight' => 25,
+            'order_no' => 2,
+        ]);
+
         $exam = Exam::create([
             'question_bank_id' => $bank->id,
             'subject_id' => $subject->id,
@@ -169,7 +186,7 @@ class ScoreFinalizationTest extends TestCase
         $s1 = Student::create(['nis' => '88001', 'nisn' => '0088001', 'name' => 'Ani', 'kelas' => 'X-E1', 'is_active' => true]);
         $s2 = Student::create(['nis' => '88002', 'nisn' => '0088002', 'name' => 'Budi', 'kelas' => 'X-E2', 'is_active' => true]);
 
-        ExamAttempt::create([
+        $a1 = ExamAttempt::create([
             'exam_id' => $exam->id,
             'student_id' => $s1->id,
             'device_id' => 'dev-a',
@@ -181,6 +198,20 @@ class ScoreFinalizationTest extends TestCase
             'essay_score' => 15,
             'final_score' => 90,
             'grading_status' => 'final',
+        ]);
+        \App\Models\ExamAnswer::create([
+            'attempt_id' => $a1->id,
+            'question_id' => $qPg->id,
+            'answer_data' => ['selected' => 'A'],
+            'score' => 75,
+            'is_graded' => true,
+        ]);
+        \App\Models\ExamAnswer::create([
+            'attempt_id' => $a1->id,
+            'question_id' => $qUraian->id,
+            'answer_data' => ['text' => 'jakarta'],
+            'score' => 15,
+            'is_graded' => true,
         ]);
         ExamAttempt::create([
             'exam_id' => $exam->id,
@@ -204,10 +235,11 @@ class ScoreFinalizationTest extends TestCase
 
         $this->assertSame(['X-E1', 'X-E2'], $spreadsheet->getSheetNames());
         $sheet1 = $spreadsheet->getSheetByName('X-E1');
-        $this->assertSame(75, $sheet1->getCell('I6')->getValue());
-        $this->assertSame(15, $sheet1->getCell('J6')->getValue());
-        $this->assertSame('=I6+J6', $sheet1->getCell('K6')->getValue());
-        $this->assertSame(90, $sheet1->getCell('K6')->getCalculatedValue());
+        $this->assertSame('1 / 1', $sheet1->getCell('G6')->getValue());
+        $this->assertEquals(75, $sheet1->getCell('H6')->getValue());
+        $this->assertEquals(15, $sheet1->getCell('L6')->getValue());
+        $this->assertSame('=SUM(H6:L6)', $sheet1->getCell('M6')->getValue());
+        $this->assertEquals(90, $sheet1->getCell('M6')->getCalculatedValue());
     }
 
     public function test_menjodohkan_partial_and_full_scoring(): void

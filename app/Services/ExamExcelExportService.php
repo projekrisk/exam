@@ -12,11 +12,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 class ExamExcelExportService
 {
     /**
-     * Build a multi-sheet (one sheet per class) Excel workbook with an editable
-     * essay score column and automatic Excel formula for the final score.
+     * Build a multi-sheet (one sheet per class) Excel workbook with per-type
+     * score breakdown, editable essay score column, and automatic Excel formula.
      *
-     * @param  array{title:string, subject:string, mode:string, schedule:string, total_questions:int, objective_count:int, essay_count:int, max_violations:int}  $meta
-     * @param  Collection<int, array{nis:string, name:string, kelas:string, ruang:string, answered_count:int, objective_correct:int, objective_wrong:int, objective_score:float|int, essay_score:float|int, violation_count:int, status_label:string, grading_label:string}>  $rows
+     * @param  array<string, mixed>  $meta
+     * @param  Collection<int, array<string, mixed>>  $rows
      */
     public function buildWorkbook(array $meta, Collection $rows): Spreadsheet
     {
@@ -46,8 +46,11 @@ class ExamExcelExportService
 
     private function populateClassSheet(Worksheet $sheet, array $meta, string $className, Collection $rows): void
     {
-        $sheet->setCellValue('A1', 'REKAP NILAI UJIAN - ' . strtoupper($meta['title']));
-        $sheet->mergeCells('A1:N1');
+        $hasBreakdown = ! empty($meta['has_type_breakdown']);
+        $lastCol = $hasBreakdown ? 'P' : 'N';
+
+        $sheet->setCellValue('A1', 'REKAP NILAI UJIAN - ' . strtoupper((string) $meta['title']));
+        $sheet->mergeCells("A1:{$lastCol}1");
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
 
         $sheet->setCellValue(
@@ -57,37 +60,73 @@ class ExamExcelExportService
             . '  |  Mode: ' . $meta['mode']
             . '  |  Jadwal: ' . $meta['schedule']
         );
-        $sheet->mergeCells('A2:N2');
+        $sheet->mergeCells("A2:{$lastCol}2");
         $sheet->getStyle('A2')->getFont()->setSize(10)->getColor()->setRGB('475569');
 
         $sheet->setCellValue(
             'A3',
             "Total Soal: {$meta['total_questions']} (Objektif: {$meta['objective_count']}, Uraian: {$meta['essay_count']})  |  Peserta Kelas Ini: " . $rows->count()
-            . '  |  Catatan: Isi kolom Skor Uraian (Manual), Nilai Akhir terhitung otomatis (=Objektif+Uraian).'
+            . '  |  Catatan: Isi/ubah kolom Skor Uraian (kuning), Nilai Akhir terhitung otomatis dengan rumus Excel.'
         );
-        $sheet->mergeCells('A3:N3');
+        $sheet->mergeCells("A3:{$lastCol}3");
         $sheet->getStyle('A3')->getFont()->setSize(10)->getColor()->setRGB('475569');
 
         $headerRow = 5;
-        $headers = [
-            'No',
-            'NIS',
-            'Nama Siswa',
-            'Kelas',
-            'Ruang',
-            'Dijawab',
-            'Benar Objektif',
-            'Salah / Kurang',
-            'Skor Objektif',
-            'Skor Uraian (Manual)',
-            'Nilai Akhir (Rumus)',
-            'Pelanggaran',
-            'Status Ujian',
-            'Status Koreksi',
-        ];
+        if ($hasBreakdown) {
+            $w = $meta['type_weights'] ?? [];
+            $fmtW = fn (string $k) => $this->formatNum($w[$k] ?? 0);
+            $pgCount = (int) ($meta['pg_count'] ?? 0);
+
+            $headers = [
+                'No',
+                'NIS',
+                'Nama Siswa',
+                'Kelas',
+                'Ruang',
+                'Dijawab',
+                "PG Benar (/{$pgCount})",
+                'Skor PG (Maks ' . $fmtW('pg') . ')',
+                'PG Kompleks (Maks ' . $fmtW('pg_kompleks') . ')',
+                'Menjodohkan (Maks ' . $fmtW('menjodohkan') . ')',
+                'Benar/Salah (Maks ' . $fmtW('benar_salah') . ')',
+                'Uraian / Manual (Maks ' . $fmtW('uraian') . ')',
+                'Nilai Akhir (Rumus)',
+                'Pelanggaran',
+                'Status Ujian',
+                'Status Koreksi',
+            ];
+            $editableCol = 'L';
+            $scoreStartCol = 'H';
+            $scoreEndCol = 'M';
+            $finalCol = 'M';
+            $violCol = 'N';
+        } else {
+            $headers = [
+                'No',
+                'NIS',
+                'Nama Siswa',
+                'Kelas',
+                'Ruang',
+                'Dijawab',
+                'Benar Objektif',
+                'Salah / Kurang',
+                'Skor Objektif',
+                'Skor Uraian (Manual)',
+                'Nilai Akhir (Rumus)',
+                'Pelanggaran',
+                'Status Ujian',
+                'Status Koreksi',
+            ];
+            $editableCol = 'J';
+            $scoreStartCol = 'I';
+            $scoreEndCol = 'K';
+            $finalCol = 'K';
+            $violCol = 'L';
+        }
+
         $sheet->fromArray($headers, null, "A{$headerRow}");
-        $sheet->getRowDimension($headerRow)->setRowHeight(24);
-        $sheet->getStyle("A{$headerRow}:N{$headerRow}")->applyFromArray([
+        $sheet->getRowDimension($headerRow)->setRowHeight(26);
+        $sheet->getStyle("A{$headerRow}:{$lastCol}{$headerRow}")->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => '1E293B']],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
@@ -98,37 +137,60 @@ class ExamExcelExportService
                 'vertical' => Alignment::VERTICAL_CENTER,
             ],
         ]);
-        $sheet->getStyle("J{$headerRow}")->getFill()
+        $sheet->getStyle("{$editableCol}{$headerRow}")->getFill()
             ->setFillType(Fill::FILL_SOLID)
             ->getStartColor()->setRGB('FEF9C3');
 
         $rowIndex = $headerRow + 1;
         foreach ($rows as $idx => $row) {
-            $sheet->fromArray([
-                $idx + 1,
-                $row['nis'],
-                $row['name'],
-                $row['kelas'],
-                $row['ruang'],
-                "{$row['answered_count']} / {$meta['total_questions']}",
-                "{$row['objective_correct']} / {$meta['objective_count']}",
-                (int) $row['objective_wrong'],
-                (int) round((float) $row['objective_score']),
-                (int) round((float) $row['essay_score']),
-                "=I{$rowIndex}+J{$rowIndex}",
-                "{$row['violation_count']} / {$meta['max_violations']}",
-                $row['status_label'],
-                $row['grading_label'],
-            ], null, "A{$rowIndex}");
+            if ($hasBreakdown) {
+                $pgCount = (int) ($meta['pg_count'] ?? 0);
+                $dataRow = [
+                    $idx + 1,
+                    $row['nis'],
+                    $row['name'],
+                    $row['kelas'],
+                    $row['ruang'],
+                    "{$row['answered_count']} / {$meta['total_questions']}",
+                    "{$row['pg_correct']} / {$pgCount}",
+                    round((float) ($row['pg_score'] ?? 0), 2),
+                    round((float) ($row['pgk_score'] ?? 0), 2),
+                    round((float) ($row['match_score'] ?? 0), 2),
+                    round((float) ($row['bs_score'] ?? 0), 2),
+                    round((float) ($row['essay_score'] ?? 0), 2),
+                    "=SUM(H{$rowIndex}:L{$rowIndex})",
+                    "{$row['violation_count']} / {$meta['max_violations']}",
+                    $row['status_label'],
+                    $row['grading_label'],
+                ];
+            } else {
+                $dataRow = [
+                    $idx + 1,
+                    $row['nis'],
+                    $row['name'],
+                    $row['kelas'],
+                    $row['ruang'],
+                    "{$row['answered_count']} / {$meta['total_questions']}",
+                    "{$row['objective_correct']} / {$meta['objective_count']}",
+                    (int) $row['objective_wrong'],
+                    (int) round((float) $row['objective_score']),
+                    (int) round((float) $row['essay_score']),
+                    "=I{$rowIndex}+J{$rowIndex}",
+                    "{$row['violation_count']} / {$meta['max_violations']}",
+                    $row['status_label'],
+                    $row['grading_label'],
+                ];
+            }
+
+            $sheet->fromArray($dataRow, null, "A{$rowIndex}");
 
             if ($idx % 2 === 1) {
-                $sheet->getStyle("A{$rowIndex}:N{$rowIndex}")->getFill()
+                $sheet->getStyle("A{$rowIndex}:{$lastCol}{$rowIndex}")->getFill()
                     ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setRGB('F8FAFC');
             }
 
-            // Highlight editable manual essay column
-            $sheet->getStyle("J{$rowIndex}")->getFill()
+            $sheet->getStyle("{$editableCol}{$rowIndex}")->getFill()
                 ->setFillType(Fill::FILL_SOLID)
                 ->getStartColor()->setRGB('FEFCE8');
 
@@ -137,7 +199,7 @@ class ExamExcelExportService
 
         $lastRow = max($headerRow, $rowIndex - 1);
 
-        $sheet->getStyle("A{$headerRow}:N{$lastRow}")->applyFromArray([
+        $sheet->getStyle("A{$headerRow}:{$lastCol}{$lastRow}")->applyFromArray([
             'borders' => [
                 'allBorders' => [
                     'borderStyle' => Border::BORDER_THIN,
@@ -156,16 +218,21 @@ class ExamExcelExportService
         if ($lastRow > $headerRow) {
             $dataStart = $headerRow + 1;
             $sheet->getStyle("A{$dataStart}:B{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("D{$dataStart}:H{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("L{$dataStart}:L{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("I{$dataStart}:K{$lastRow}")->getNumberFormat()->setFormatCode('0');
-            $sheet->getStyle("I{$dataStart}:K{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("K{$dataStart}:K{$lastRow}")->getFont()->setBold(true);
+            $sheet->getStyle("D{$dataStart}:G{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("{$violCol}{$dataStart}:{$violCol}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("{$scoreStartCol}{$dataStart}:{$scoreEndCol}{$lastRow}")->getNumberFormat()->setFormatCode('0.##');
+            $sheet->getStyle("{$scoreStartCol}{$dataStart}:{$scoreEndCol}{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("{$finalCol}{$dataStart}:{$finalCol}{$lastRow}")->getFont()->setBold(true);
         }
 
-        foreach (range('A', 'N') as $col) {
+        foreach (range('A', $lastCol) as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
+    }
+
+    private function formatNum(float|int $value): string
+    {
+        return rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     }
 
     private function uniqueSheetTitle(string $rawTitle, array &$usedTitles): string
