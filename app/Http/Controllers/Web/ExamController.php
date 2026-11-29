@@ -686,7 +686,7 @@ class ExamController extends Controller
             ->with('toast_success', 'Nilai berhasil difinalisasi, dikunci, dan diarsipkan ke Daftar Nilai.');
     }
 
-    public function exportResults(Request $request, Exam $exam, \App\Services\ExamExcelExportService $excelExport): BinaryFileResponse|RedirectResponse
+    public function exportResults(Request $request, Exam $exam, \App\Services\ExamExcelExportService $excelExport, ExamScoringService $scoringService): BinaryFileResponse|RedirectResponse
     {
         $this->authorizeExamAccess($request, $exam);
         if ($exam->effectiveStatus() !== 'finished') {
@@ -730,25 +730,38 @@ class ExamController extends Controller
             })
             ->values();
 
-        $rows = $attempts->map(function (ExamAttempt $attempt) use ($questions, $pgQuestions, $totalQuestions) {
+        $rows = $attempts->map(function (ExamAttempt $attempt) use ($questions, $pgQuestions, $totalQuestions, $scoringService) {
             $answersByQ = $attempt->answers->keyBy('question_id');
             $answeredCount = $attempt->answers->filter(fn ($a) => ! empty($a->answer_data))->count();
+
+            $resolveScore = function ($q, $ans) use ($scoringService): float {
+                if (! $ans) {
+                    return 0.0;
+                }
+                if ($ans->is_graded) {
+                    return (float) $ans->score;
+                }
+                if ($q->type === 'uraian') {
+                    return (($q->options['mode'] ?? 'manual') === 'auto_text')
+                        ? $scoringService->scoreAutoEssay($q, $ans->answer_data ?? [])
+                        : (float) $ans->score;
+                }
+
+                return $scoringService->scoreObjectiveQuestion($q, $ans->answer_data ?? []);
+            };
 
             $pgCorrect = 0;
             foreach ($pgQuestions as $q) {
                 $ans = $answersByQ->get($q->id);
-                if ($ans && (float) $ans->score >= (float) $q->weight && (float) $q->weight > 0) {
+                if ($ans && (float) $q->weight > 0 && $resolveScore($q, $ans) >= (float) $q->weight) {
                     $pgCorrect++;
                 }
             }
 
-            $sumByType = function (string $type) use ($questions, $answersByQ): float {
+            $sumByType = function (string $type) use ($questions, $answersByQ, $resolveScore): float {
                 $sum = 0.0;
                 foreach ($questions->where('type', $type) as $q) {
-                    $ans = $answersByQ->get($q->id);
-                    if ($ans) {
-                        $sum += (float) $ans->score;
-                    }
+                    $sum += $resolveScore($q, $answersByQ->get($q->id));
                 }
                 return $sum;
             };

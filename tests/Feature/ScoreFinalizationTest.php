@@ -209,9 +209,9 @@ class ScoreFinalizationTest extends TestCase
         \App\Models\ExamAnswer::create([
             'attempt_id' => $a1->id,
             'question_id' => $qUraian->id,
-            'answer_data' => ['text' => 'jakarta'],
-            'score' => 15,
-            'is_graded' => true,
+            'answer_data' => ['text' => '  JAKARTA  '],
+            'score' => 0,
+            'is_graded' => false,
         ]);
         ExamAttempt::create([
             'exam_id' => $exam->id,
@@ -237,9 +237,9 @@ class ScoreFinalizationTest extends TestCase
         $sheet1 = $spreadsheet->getSheetByName('X-E1');
         $this->assertSame('1 / 1', $sheet1->getCell('G6')->getValue());
         $this->assertEquals(75, $sheet1->getCell('H6')->getValue());
-        $this->assertEquals(15, $sheet1->getCell('L6')->getValue());
+        $this->assertEquals(25, $sheet1->getCell('L6')->getValue());
         $this->assertSame('=SUM(H6:L6)', $sheet1->getCell('M6')->getValue());
-        $this->assertEquals(90, $sheet1->getCell('M6')->getCalculatedValue());
+        $this->assertEquals(100, $sheet1->getCell('M6')->getCalculatedValue());
     }
 
     public function test_menjodohkan_partial_and_full_scoring(): void
