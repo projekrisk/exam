@@ -20,14 +20,14 @@
           <form method="POST" action="{{ route('exams.regenerate-token', $exam) }}" class="inline">
             @csrf
             <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-0.5 bg-white border border-notion-border rounded text-sm text-notion-text hover:bg-notion-hover transition-colors" title="Acak Token Baru">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-notion-blue"></i> Ganti Token
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-notion-blue"></i> Ganti
             </button>
           </form>
           @if($exam->token_refresh_minutes)
-            <span class="px-2 py-0.5 rounded text-sm bg-blue-50 text-notion-blue border border-blue-200">Auto / {{ $exam->token_refresh_minutes }} menit</span>
+            <span class="px-2 py-0.5 rounded text-sm bg-blue-50 text-notion-blue border border-blue-200">{{ $exam->token_refresh_minutes }} menit</span>
             @if($tokenRemainingSeconds !== null)
               <span id="token-countdown-badge" class="px-2 py-0.5 rounded text-sm font-mono font-semibold bg-amber-50 text-amber-800 border border-amber-200 tnum">
-                Berganti dalam <span id="token-countdown">{{ sprintf('%02d:%02d', intdiv($tokenRemainingSeconds, 60), $tokenRemainingSeconds % 60) }}</span>
+                <span id="token-countdown">{{ sprintf('%02d:%02d', intdiv($tokenRemainingSeconds, 60), $tokenRemainingSeconds % 60) }}</span>
               </span>
             @endif
           @endif
