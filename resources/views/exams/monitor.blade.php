@@ -160,16 +160,16 @@
 <div class="border border-notion-border rounded-lg bg-white shadow-sm">
 
   <div class="hidden md:block overflow-x-auto">
-    <table class="w-full text-left text-sm whitespace-nowrap">
+    <table class="w-full table-fixed text-left text-sm whitespace-nowrap">
       <thead class="bg-notion-sidebar text-notion-gray border-b border-notion-border">
         <tr>
-          <th class="py-3 px-4 font-medium">Siswa</th>
-          <th class="py-3 px-4 font-medium">Kelas / Ruang</th>
-          <th class="py-3 px-4 font-medium">Progres Jawaban</th>
-          <th class="py-3 px-4 font-medium">Status</th>
-          <th class="py-3 px-4 font-medium text-center">Pelanggaran</th>
-          <th class="py-3 px-4 font-medium">Sinkron Terakhir</th>
-          <th class="py-3 px-4 font-medium text-right">Aksi</th>
+          <th class="py-3 px-4 font-medium w-[220px]">Siswa</th>
+          <th class="py-3 px-4 font-medium w-[130px]">Kelas / Ruang</th>
+          <th class="py-3 px-4 font-medium w-[175px]">Progres Jawaban</th>
+          <th class="py-3 px-4 font-medium w-[140px]">Status</th>
+          <th class="py-3 px-4 font-medium text-center w-[110px]">Pelanggaran</th>
+          <th class="py-3 px-4 font-medium w-[145px]">Sinkron Terakhir</th>
+          <th class="py-3 px-4 font-medium text-right w-[70px]">Aksi</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-notion-border">
@@ -180,9 +180,19 @@
           $pct = $totalQuestions > 0 ? min(100, (int) round(($answered / $totalQuestions) * 100)) : 0;
         @endphp
         <tr class="hover:bg-notion-hover/50">
-          <td class="py-3 px-4">
-            <p class="font-semibold">{{ $student->name }}</p>
-            <p class="text-sm text-notion-gray font-mono">NIS: {{ $student->nis }}</p>
+          <td class="py-3 px-4 max-w-[220px]">
+            <div class="relative group inline-block max-w-full align-top">
+              <button type="button"
+                      onclick="toggleNameTooltip(event, this)"
+                      title="{{ $student->name }}"
+                      class="block w-full text-left font-semibold truncate text-notion-text hover:text-notion-blue focus:outline-none cursor-pointer">
+                {{ $student->name }}
+              </button>
+              <div class="name-tooltip hidden group-hover:block fixed z-50 px-2.5 py-1.5 rounded-md bg-notion-text text-white text-xs font-medium shadow-lg whitespace-normal max-w-xs pointer-events-none">
+                {{ $student->name }}
+              </div>
+            </div>
+            <p class="text-sm text-notion-gray font-mono truncate">NIS: {{ $student->nis }}</p>
           </td>
           <td class="py-3 px-4 text-notion-gray">
             <p class="text-notion-text font-medium">{{ $student->kelas }}</p>
@@ -354,7 +364,41 @@
 
   document.addEventListener('click', function () {
     document.querySelectorAll('.mon-action-menu').forEach(m => m.classList.add('hidden'));
+    document.querySelectorAll('.name-tooltip.is-pinned').forEach(t => {
+      t.classList.remove('is-pinned');
+      t.classList.add('hidden');
+    });
   });
+
+  function positionNameTooltip(trigger, tooltip) {
+    const rect = trigger.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(12, Math.min(window.innerWidth - 260, rect.left))}px`;
+    tooltip.style.top = `${Math.max(12, rect.top - 34)}px`;
+  }
+
+  document.querySelectorAll('.group').forEach(wrap => {
+    const btn = wrap.querySelector('button[onclick*="toggleNameTooltip"]');
+    const tip = wrap.querySelector('.name-tooltip');
+    if (btn && tip) {
+      btn.addEventListener('mouseenter', () => positionNameTooltip(btn, tip));
+    }
+  });
+
+  function toggleNameTooltip(event, trigger) {
+    event.stopPropagation();
+    const tip = trigger.parentElement?.querySelector('.name-tooltip');
+    if (!tip) return;
+    const wasPinned = tip.classList.contains('is-pinned');
+    document.querySelectorAll('.name-tooltip.is-pinned').forEach(t => {
+      t.classList.remove('is-pinned');
+      t.classList.add('hidden');
+    });
+    if (!wasPinned) {
+      positionNameTooltip(trigger, tip);
+      tip.classList.remove('hidden');
+      tip.classList.add('is-pinned');
+    }
+  }
 
   @if($exam->require_token && $exam->token_refresh_minutes && $exam->effectiveStatus() === 'ongoing' && $tokenRemainingSeconds !== null)
   (function () {
