@@ -40,7 +40,7 @@ class Question extends Model
                 ->map(fn (array $opt) => [
                     'key' => $opt['key'],
                     'text' => $opt['text'] ?? '',
-                    'image_url' => ! empty($opt['image_path']) ? asset('uploads/soal/' . $opt['image_path']) : null,
+                    'image_url' => ! empty($opt['image_path']) ? '/uploads/soal/' . ltrim((string) $opt['image_path'], '/') : null,
                 ])
                 ->when($optionOrder, function ($col) use ($optionOrder) {
                     $rank = array_flip($optionOrder);
@@ -81,7 +81,7 @@ class Question extends Model
             'id' => $this->id,
             'type' => $this->type,
             'question_text' => $this->question_text,
-            'media_url' => $this->media_path ? asset('uploads/soal/' . $this->media_path) : null,
+            'media_url' => $this->media_path ? '/uploads/soal/' . ltrim((string) $this->media_path, '/') : null,
             'options' => $sanitizedOptions,
             'uraian_mode' => $this->type === 'uraian' ? ($rawOptions['mode'] ?? 'manual') : null,
             'weight' => (float) $this->weight,

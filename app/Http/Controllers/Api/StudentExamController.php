@@ -109,7 +109,7 @@ class StudentExamController extends Controller
                 'id' => $q->id,
                 'type' => $q->type,
                 'question_text' => $q->question_text,
-                'media_url' => $q->media_path ? asset('uploads/soal/' . $q->media_path) : null,
+                'media_url' => $q->media_path ? '/uploads/soal/' . ltrim((string) $q->media_path, '/') : null,
                 'weight' => (float) $q->weight,
                 'options' => $q->options ?? [],
                 'student_answer' => $ans ? [

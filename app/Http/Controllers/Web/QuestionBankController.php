@@ -303,7 +303,7 @@ class QuestionBankController extends Controller
             'order_no' => $nextOrder,
         ]);
 
-        Cache::forget("question_bank:{$questionBank->id}:questions");
+        $this->forgetBankCache($questionBank->id);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -348,7 +348,7 @@ class QuestionBankController extends Controller
             'weight' => $validated['weight'],
         ]);
 
-        Cache::forget("question_bank:{$questionBank->id}:questions");
+        $this->forgetBankCache($questionBank->id);
 
         return back()->with('toast_success', 'Butir soal berhasil diperbarui.');
     }
@@ -389,9 +389,15 @@ class QuestionBankController extends Controller
         }
 
         $question->delete();
-        Cache::forget("question_bank:{$questionBank->id}:questions");
+        $this->forgetBankCache($questionBank->id);
 
         return back()->with('toast_success', 'Soal berhasil dihapus.');
+    }
+
+    private function forgetBankCache(int $bankId): void
+    {
+        Cache::forget("question_bank:{$bankId}:questions");
+        Cache::forget("question_bank:{$bankId}:questions:v2");
     }
 
     private function authorizeBank(Request $request, QuestionBank $bank): void
