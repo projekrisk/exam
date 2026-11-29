@@ -49,7 +49,7 @@
     <table class="w-full text-left text-sm whitespace-nowrap">
       <thead class="bg-notion-sidebar text-notion-gray border-b border-notion-border">
         <tr>
-          <th class="py-3 px-4 font-medium">Ujian &amp; Mapel</th>
+          <th class="py-3 px-4 font-medium">Ujian</th>
           <th class="py-3 px-4 font-medium">Mode</th>
           <th class="py-3 px-4 font-medium">Waktu &amp; Durasi</th>
           <th class="py-3 px-4 font-medium">Status</th>
@@ -63,7 +63,7 @@
             <a href="{{ route('exams.monitor', $exam) }}" class="font-semibold text-notion-text hover:text-notion-blue hover:underline transition-colors">
               {{ $exam->title }}
             </a>
-            <p class="text-sm text-notion-gray">{{ $exam->subject->name ?? '-' }} • {{ $exam->attempts_count }} peserta {{ $exam->session_name ? '• '.$exam->session_name : '' }}</p>
+            <p class="text-sm text-notion-gray">{{ $targetCounts[$exam->id] ?? 0 }} peserta {{ $exam->session_name ? '• '.$exam->session_name : '' }}</p>
           </td>
           <td class="py-3 px-4">
             <span class="px-2.5 py-0.5 rounded text-sm font-medium {{ $exam->execution_mode === 'terpusat' ? 'bg-blue-50 text-notion-blue border border-blue-200' : 'bg-notion-hover text-notion-gray border border-notion-border' }}">
@@ -173,7 +173,7 @@
       <div onclick="toggleMobileRow('exam', {{ $idx }})" class="p-4 flex items-center justify-between cursor-pointer hover:bg-notion-hover/50">
         <div>
           <a href="{{ route('exams.monitor', $exam) }}" onclick="event.stopPropagation()" class="font-semibold text-sm text-notion-text hover:text-notion-blue hover:underline">{{ $exam->title }}</a>
-          <p class="text-sm text-notion-gray">{{ $exam->subject->name ?? '-' }} • {{ $exam->statusBadge()['label'] }}</p>
+          <p class="text-sm text-notion-gray">{{ $targetCounts[$exam->id] ?? 0 }} peserta • {{ $exam->statusBadge()['label'] }}</p>
         </div>
         <i data-lucide="chevron-down" id="exam-icon-{{ $idx }}" class="w-4 h-4 text-notion-gray transition-transform duration-200 shrink-0"></i>
       </div>

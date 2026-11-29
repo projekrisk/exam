@@ -32,8 +32,10 @@ class ExamController extends Controller
         $mode = trim((string) $request->query('mode', ''));
         $status = trim((string) $request->query('status', ''));
 
+        $now = now();
+        $nowStr = $now->format('Y-m-d H:i:s');
+
         $exams = Exam::with(['subject', 'questionBank', 'creator'])
-            ->withCount('attempts')
             ->when($user->isGuru(), fn ($q) => $q->where(fn ($sub) => $sub
                 ->where('created_by', $user->id)
                 ->orWhereHas('questionBank', fn ($qb) => $qb->where('teacher_id', $user->id))))
@@ -42,8 +44,7 @@ class ExamController extends Controller
                 ->orWhere('session_name', 'like', "%{$search}%")
                 ->orWhereHas('subject', fn ($sq) => $sq->where('name', 'like', "%{$search}%"))))
             ->when(in_array($mode, ['terpusat', 'mandiri'], true), fn ($q) => $q->where('execution_mode', $mode))
-            ->when($status !== '', function ($q) use ($status) {
-                $now = now();
+            ->when($status !== '', function ($q) use ($status, $now) {
                 if ($status === 'draft') {
                     $q->where('status', 'draft');
                 } elseif ($status === 'waiting') {
@@ -60,13 +61,37 @@ class ExamController extends Controller
                     });
                 }
             })
-            ->latest('start_at')
+            ->orderByRaw("CASE
+                WHEN status NOT IN ('draft', 'finished') AND start_at <= ? AND end_at >= ? THEN 1
+                WHEN status NOT IN ('draft', 'finished') AND start_at > ? THEN 2
+                WHEN status = 'draft' THEN 3
+                ELSE 4
+            END ASC", [$nowStr, $nowStr, $nowStr])
+            ->orderByRaw("CASE WHEN status NOT IN ('draft', 'finished') AND end_at >= ? THEN start_at END ASC", [$nowStr])
+            ->orderByDesc('start_at')
             ->paginate(10)
             ->withQueryString();
 
         $exams->getCollection()->each->refreshTokenIfNeeded();
 
-        return view('exams.index', compact('exams', 'search', 'mode', 'status'));
+        $studentCountsByClass = Student::where('is_active', true)
+            ->whereNotNull('kelas')
+            ->selectRaw('kelas, COUNT(*) as total')
+            ->groupBy('kelas')
+            ->pluck('total', 'kelas');
+
+        $targetCounts = [];
+        foreach ($exams->getCollection() as $exam) {
+            $count = 0;
+            foreach ($studentCountsByClass as $kelas => $classTotal) {
+                if ($exam->isAvailableForClass((string) $kelas)) {
+                    $count += (int) $classTotal;
+                }
+            }
+            $targetCounts[$exam->id] = $count;
+        }
+
+        return view('exams.index', compact('exams', 'targetCounts', 'search', 'mode', 'status'));
     }
 
     public function create(Request $request): View
