@@ -159,17 +159,17 @@
 
 <div class="border border-notion-border rounded-lg bg-white shadow-sm">
 
-  <div class="hidden md:block overflow-x-auto">
-    <table class="w-full table-fixed text-left text-sm whitespace-nowrap">
+  <div class="hidden md:block">
+    <table class="w-full table-fixed text-left text-sm">
       <thead class="bg-notion-sidebar text-notion-gray border-b border-notion-border">
         <tr>
-          <th class="py-3 px-4 font-medium w-[220px]">Siswa</th>
-          <th class="py-3 px-4 font-medium w-[130px]">Kelas / Ruang</th>
-          <th class="py-3 px-4 font-medium w-[175px]">Progres Jawaban</th>
-          <th class="py-3 px-4 font-medium w-[140px]">Status</th>
-          <th class="py-3 px-4 font-medium text-center w-[110px]">Pelanggaran</th>
-          <th class="py-3 px-4 font-medium w-[145px]">Sinkron Terakhir</th>
-          <th class="py-3 px-4 font-medium text-right w-[70px]">Aksi</th>
+          <th class="py-3 px-3 font-medium w-[23%]">Siswa</th>
+          <th class="py-3 px-3 font-medium w-[13%]">Kelas / Ruang</th>
+          <th class="py-3 px-3 font-medium w-[17%]">Progres</th>
+          <th class="py-3 px-3 font-medium w-[15%]">Status</th>
+          <th class="py-3 px-3 font-medium text-center w-[10%]">Pelanggaran</th>
+          <th class="py-3 px-3 font-medium w-[15%]">Sinkron</th>
+          <th class="py-3 px-3 font-medium text-right w-[7%]">Aksi</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-notion-border">
@@ -180,8 +180,8 @@
           $pct = $totalQuestions > 0 ? min(100, (int) round(($answered / $totalQuestions) * 100)) : 0;
         @endphp
         <tr class="hover:bg-notion-hover/50">
-          <td class="py-3 px-4 max-w-[220px]">
-            <div class="relative group inline-block max-w-full align-top">
+          <td class="py-3 px-3">
+            <div class="relative group block w-full">
               <button type="button"
                       onclick="toggleNameTooltip(event, this)"
                       title="{{ $student->name }}"
@@ -192,47 +192,47 @@
                 {{ $student->name }}
               </div>
             </div>
-            <p class="text-sm text-notion-gray font-mono truncate">NIS: {{ $student->nis }}</p>
+            <p class="text-xs text-notion-gray font-mono truncate">NIS: {{ $student->nis }}</p>
           </td>
-          <td class="py-3 px-4 text-notion-gray">
-            <p class="text-notion-text font-medium">{{ $student->kelas }}</p>
-            <p class="text-xs text-notion-gray">{{ $student->ruang ?: '-' }}</p>
+          <td class="py-3 px-3 text-notion-gray">
+            <p class="text-notion-text font-medium truncate">{{ $student->kelas }}</p>
+            <p class="text-xs text-notion-gray truncate">{{ $student->ruang ?: '-' }}</p>
           </td>
-          <td class="py-3 px-4 min-w-[160px]">
+          <td class="py-3 px-3">
             <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-medium text-notion-text tnum">{{ $answered }} / {{ $totalQuestions }} soal</span>
+              <span class="font-medium text-notion-text tnum">{{ $answered }}/{{ $totalQuestions }}</span>
               <span class="text-notion-gray tnum">{{ $pct }}%</span>
             </div>
             <div class="w-full h-1.5 bg-notion-hover rounded-full overflow-hidden">
               <div class="h-full {{ $pct >= 100 ? 'bg-emerald-600' : 'bg-notion-blue' }} rounded-full" style="width: {{ $pct }}%"></div>
             </div>
           </td>
-          <td class="py-3 px-4">
+          <td class="py-3 px-3">
             @if(!$att)
-              <span class="px-2.5 py-0.5 rounded text-sm font-medium bg-notion-hover text-notion-gray border border-notion-border">Belum Mulai</span>
+              <span class="inline-block px-2 py-0.5 rounded text-xs font-medium bg-notion-hover text-notion-gray border border-notion-border">Belum Mulai</span>
             @elseif($att->status === 'in_progress')
-              <span class="px-2.5 py-0.5 rounded text-sm font-medium bg-blue-50 text-notion-blue border border-blue-200">Mengerjakan</span>
+              <span class="inline-block px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-notion-blue border border-blue-200">Mengerjakan</span>
             @elseif($att->status === 'locked')
-              <span class="px-2.5 py-0.5 rounded text-sm font-medium bg-notion-redBg text-notion-red border border-red-200">Terkunci</span>
+              <span class="inline-block px-2 py-0.5 rounded text-xs font-medium bg-notion-redBg text-notion-red border border-red-200">Terkunci</span>
             @else
-              <span class="px-2.5 py-0.5 rounded text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai ({{ (int) round((float) $att->final_score) }})</span>
+              <span class="inline-block px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai ({{ (int) round((float) $att->final_score) }})</span>
             @endif
           </td>
-          <td class="py-3 px-4 text-center tnum {{ ($att?->violation_count ?? 0) > 0 ? 'text-notion-red font-bold' : 'text-notion-gray' }}">
+          <td class="py-3 px-3 text-center tnum {{ ($att?->violation_count ?? 0) > 0 ? 'text-notion-red font-bold' : 'text-notion-gray' }}">
             @if($att)
-              {{ $att->violation_count }} / {{ $exam->max_violations }}
+              {{ $att->violation_count }}/{{ $exam->max_violations }}
             @else
               -
             @endif
           </td>
-          <td class="py-3 px-4 text-sm text-notion-gray tnum">
+          <td class="py-3 px-3 text-xs text-notion-gray tnum truncate">
             @if(!$att)
               Belum login
             @else
               {{ $att->last_sync_at ? $att->last_sync_at->diffForHumans() : 'Belum sync' }}
             @endif
           </td>
-          <td class="py-3 px-4 text-right">
+          <td class="py-3 px-3 text-right">
             @if($att)
             <div class="relative inline-block text-left">
               <button type="button" onclick="toggleMonitorMenu(event, 'mon-menu-{{ $att->id }}')" class="p-1.5 rounded-md border border-notion-border bg-white hover:bg-notion-hover text-notion-gray transition-colors" title="Menu Aksi">
