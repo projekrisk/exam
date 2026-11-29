@@ -711,26 +711,65 @@ class ExamController extends Controller
             'uraian' => (float) $questions->where('type', 'uraian')->sum('weight'),
         ];
 
-        $attempts = ExamAttempt::with(['student', 'answers'])
+        $attemptsByStudent = ExamAttempt::with(['student', 'answers'])
             ->where('exam_id', $exam->id)
             ->get()
-            ->sort(function (ExamAttempt $a, ExamAttempt $b) {
-                $kelasCmp = $this->compareClassNames(
-                    (string) ($a->student->kelas ?? ''),
-                    (string) ($b->student->kelas ?? '')
-                );
+            ->keyBy('student_id');
+
+        $targetClasses = Student::where('is_active', true)
+            ->whereNotNull('kelas')
+            ->where('kelas', '!=', '')
+            ->distinct()
+            ->pluck('kelas')
+            ->filter(fn (string $c) => $exam->isAvailableForClass($c))
+            ->values();
+
+        $allStudents = Student::where(function ($q) use ($targetClasses, $attemptsByStudent) {
+            $q->where(function ($sq) use ($targetClasses) {
+                $sq->where('is_active', true);
+                if ($targetClasses->isNotEmpty()) {
+                    $sq->whereIn('kelas', $targetClasses);
+                } else {
+                    $sq->whereRaw('1 = 0');
+                }
+            });
+            if ($attemptsByStudent->isNotEmpty()) {
+                $q->orWhereIn('id', $attemptsByStudent->keys());
+            }
+        })
+            ->get()
+            ->sort(function (Student $a, Student $b) {
+                $kelasCmp = $this->compareClassNames((string) $a->kelas, (string) $b->kelas);
                 if ($kelasCmp !== 0) {
                     return $kelasCmp;
                 }
 
-                return strnatcasecmp(
-                    (string) ($a->student->name ?? ''),
-                    (string) ($b->student->name ?? '')
-                );
+                return strnatcasecmp((string) $a->name, (string) $b->name);
             })
             ->values();
 
-        $rows = $attempts->map(function (ExamAttempt $attempt) use ($questions, $pgQuestions, $totalQuestions, $scoringService) {
+        $rows = $allStudents->map(function (Student $student) use ($attemptsByStudent, $questions, $pgQuestions, $scoringService) {
+            $attempt = $attemptsByStudent->get($student->id);
+
+            if (! $attempt) {
+                return [
+                    'nis' => $student->nis ?? '-',
+                    'name' => $student->name ?? '-',
+                    'kelas' => $student->kelas ?? '-',
+                    'ruang' => $student->ruang ?: '-',
+                    'answered_count' => 0,
+                    'pg_correct' => 0,
+                    'pg_score' => 0,
+                    'pgk_score' => 0,
+                    'match_score' => 0,
+                    'bs_score' => 0,
+                    'essay_score' => 0,
+                    'violation_count' => 0,
+                    'status_label' => 'Tidak Mengerjakan',
+                    'grading_label' => '-',
+                ];
+            }
+
             $answersByQ = $attempt->answers->keyBy('question_id');
             $answeredCount = $attempt->answers->filter(fn ($a) => ! empty($a->answer_data))->count();
 
@@ -774,10 +813,10 @@ class ExamController extends Controller
             };
 
             return [
-                'nis' => $attempt->student->nis ?? '-',
-                'name' => $attempt->student->name ?? '-',
-                'kelas' => $attempt->student->kelas ?? '-',
-                'ruang' => $attempt->student->ruang ?: '-',
+                'nis' => $student->nis ?? '-',
+                'name' => $student->name ?? '-',
+                'kelas' => $student->kelas ?? '-',
+                'ruang' => $student->ruang ?: '-',
                 'answered_count' => $answeredCount,
                 'pg_correct' => $pgCorrect,
                 'pg_score' => $sumByType('pg'),

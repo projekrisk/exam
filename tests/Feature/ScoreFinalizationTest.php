@@ -185,6 +185,7 @@ class ScoreFinalizationTest extends TestCase
 
         $s1 = Student::create(['nis' => '88001', 'nisn' => '0088001', 'name' => 'Ani', 'kelas' => 'X-E1', 'is_active' => true]);
         $s2 = Student::create(['nis' => '88002', 'nisn' => '0088002', 'name' => 'Budi', 'kelas' => 'X-E2', 'is_active' => true]);
+        $s3 = Student::create(['nis' => '88003', 'nisn' => '0088003', 'name' => 'Citra', 'kelas' => 'X-E1', 'is_active' => true]);
 
         $a1 = ExamAttempt::create([
             'exam_id' => $exam->id,
@@ -240,6 +241,9 @@ class ScoreFinalizationTest extends TestCase
         $this->assertEquals(25, $sheet1->getCell('L6')->getValue());
         $this->assertSame('=SUM(H6:L6)', $sheet1->getCell('M6')->getValue());
         $this->assertEquals(100, $sheet1->getCell('M6')->getCalculatedValue());
+        $this->assertSame('Citra', $sheet1->getCell('C7')->getValue());
+        $this->assertSame('Tidak Mengerjakan', $sheet1->getCell('O7')->getValue());
+        $this->assertEquals(0, $sheet1->getCell('M7')->getCalculatedValue());
     }
 
     public function test_menjodohkan_partial_and_full_scoring(): void
