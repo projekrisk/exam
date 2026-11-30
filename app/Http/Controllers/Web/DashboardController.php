@@ -22,9 +22,13 @@ class DashboardController extends Controller
                 ->where('created_by', $user->id)
                 ->orWhereHas('questionBank', fn ($qb) => $qb->where('teacher_id', $user->id))));
 
-        $activeExams = (clone $examQuery)
-            ->where('status', 'active')
-            ->where('end_at', '>=', now())
+        $now = now();
+        $ongoingQuery = (clone $examQuery)
+            ->whereNotIn('status', ['draft', 'finished'])
+            ->where('start_at', '<=', $now)
+            ->where('end_at', '>=', $now);
+
+        $activeExams = (clone $ongoingQuery)
             ->orderBy('start_at')
             ->limit(6)
             ->get()
@@ -43,7 +47,7 @@ class DashboardController extends Controller
                     ->where('is_ready', true)
                     ->orWhere('teacher_id', $user->id)))
                 ->count(),
-            'active_exams' => (clone $examQuery)->where('status', 'active')->where('end_at', '>=', now())->count(),
+            'active_exams' => (clone $ongoingQuery)->count(),
             'pending_essays' => ExamAttempt::where('grading_status', 'pending_essay')
                 ->when($user->isGuru(), fn ($q) => $q->whereHas('exam.questionBank', fn ($qb) => $qb->where('teacher_id', $user->id)))
                 ->count(),
