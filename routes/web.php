@@ -112,6 +112,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/sesi-ujian/{attempt}/koreksi', [ExamController::class, 'saveEssayGrade'])->name('attempts.grade')->middleware('role:super_admin,admin,panitia,guru');
     Route::post('/ujian/{exam}/finalisasi-nilai', [ExamController::class, 'finalizeScores'])->name('exams.finalize-scores')->middleware('role:super_admin,admin,panitia,guru');
     Route::get('/ujian/{exam}/ekspor', [ExamController::class, 'exportResults'])->name('exams.export')->middleware('role:super_admin,admin,panitia,guru');
+    Route::get('/ujian/{exam}/rekap-html', [ExamController::class, 'exportHtml'])->name('exams.export-html')->middleware('role:super_admin,admin,panitia,guru');
 
     Route::middleware('role:super_admin,admin,panitia,guru')->group(function () {
         Route::get('/daftar-nilai', [ScoreArchiveController::class, 'index'])->name('score-archives.index');

@@ -17,6 +17,9 @@
     <a href="{{ route('exams.export', $exam) }}" class="px-3.5 py-2 bg-white border border-notion-border text-notion-text rounded-md text-sm font-medium hover:bg-notion-hover transition-colors inline-flex items-center gap-1.5 shadow-sm">
       <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Unduh Excel (.xlsx)
     </a>
+    <a href="{{ route('exams.export-html', $exam) }}" class="px-3.5 py-2 bg-white border border-notion-border text-notion-text rounded-md text-sm font-medium hover:bg-notion-hover transition-colors inline-flex items-center gap-1.5 shadow-sm">
+      <i data-lucide="file-code-2" class="w-4 h-4 text-notion-blue"></i> Unduh Rekap HTML
+    </a>
   @if($exam->scores_finalized)
       <span class="px-3 py-2 rounded-md text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5">
         <i data-lucide="lock" class="w-4 h-4"></i> Nilai Difinalisasi

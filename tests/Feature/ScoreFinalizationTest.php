@@ -244,6 +244,14 @@ class ScoreFinalizationTest extends TestCase
         $this->assertSame('Citra', $sheet1->getCell('C7')->getValue());
         $this->assertSame('Tidak Mengerjakan', $sheet1->getCell('O7')->getValue());
         $this->assertEquals(0, $sheet1->getCell('M7')->getCalculatedValue());
+
+        $htmlRes = $this->actingAs($panitia)->get("/ujian/{$exam->id}/rekap-html");
+        $htmlRes->assertOk()
+            ->assertHeader('Content-Type', 'text/html; charset=UTF-8')
+            ->assertSee('Ani')
+            ->assertSee('Citra')
+            ->assertSee('X-E1')
+            ->assertSee('JAKARTA');
     }
 
     public function test_menjodohkan_partial_and_full_scoring(): void

@@ -851,6 +851,209 @@ class ExamController extends Controller
         return response()->download($tempPath, $filename)->deleteFileAfterSend();
     }
 
+    public function exportHtml(Request $request, Exam $exam, ExamScoringService $scoringService)
+    {
+        $this->authorizeExamAccess($request, $exam);
+        if ($exam->effectiveStatus() !== 'finished') {
+            return redirect()->route('exams.index')->with('toast_error', 'Ujian belum selesai. Rekap hanya dapat diunduh setelah ujian selesai.');
+        }
+        if ($request->user()->isGuru() && $exam->execution_mode !== 'mandiri' && ! $exam->scores_released) {
+            return redirect()->route('exams.index')->with('toast_error', 'Panitia belum merilis nilai ujian ini.');
+        }
+
+        $exam->load(['subject', 'questionBank.questions']);
+        $questions = $exam->questionBank?->questions ?? collect();
+        $totalQuestions = $questions->count();
+        $pgQuestions = $questions->where('type', 'pg');
+        $pgCount = $pgQuestions->count();
+
+        $attemptsByStudent = ExamAttempt::with(['student', 'answers'])
+            ->where('exam_id', $exam->id)
+            ->get()
+            ->keyBy('student_id');
+
+        $targetClasses = Student::where('is_active', true)
+            ->whereNotNull('kelas')
+            ->where('kelas', '!=', '')
+            ->distinct()
+            ->pluck('kelas')
+            ->filter(fn (string $c) => $exam->isAvailableForClass($c))
+            ->values();
+
+        $allStudents = Student::where(function ($q) use ($targetClasses, $attemptsByStudent) {
+            $q->where(function ($sq) use ($targetClasses) {
+                $sq->where('is_active', true);
+                if ($targetClasses->isNotEmpty()) {
+                    $sq->whereIn('kelas', $targetClasses);
+                } else {
+                    $sq->whereRaw('1 = 0');
+                }
+            });
+            if ($attemptsByStudent->isNotEmpty()) {
+                $q->orWhereIn('id', $attemptsByStudent->keys());
+            }
+        })
+            ->get()
+            ->sort(function (Student $a, Student $b) {
+                $kelasCmp = $this->compareClassNames((string) $a->kelas, (string) $b->kelas);
+                return $kelasCmp !== 0
+                    ? $kelasCmp
+                    : strnatcasecmp((string) $a->name, (string) $b->name);
+            })
+            ->values();
+
+        $classes = $allStudents->pluck('kelas')
+            ->filter()
+            ->unique()
+            ->sort(fn (string $a, string $b) => $this->compareClassNames($a, $b))
+            ->values()
+            ->all();
+
+        $studentsPayload = $allStudents->map(function (Student $student) use ($attemptsByStudent, $questions, $pgCount, $scoringService) {
+            $attempt = $attemptsByStudent->get($student->id);
+            $answersByQ = $attempt ? $attempt->answers->keyBy('question_id') : collect();
+            $answeredCount = $attempt ? $attempt->answers->filter(fn ($a) => ! empty($a->answer_data))->count() : 0;
+
+            $resolveScore = function ($q, $ans) use ($scoringService): float {
+                if (! $ans) {
+                    return 0.0;
+                }
+                if ($ans->is_graded) {
+                    return (float) $ans->score;
+                }
+                if ($q->type === 'uraian') {
+                    return (($q->options['mode'] ?? 'manual') === 'auto_text')
+                        ? $scoringService->scoreAutoEssay($q, $ans->answer_data ?? [])
+                        : (float) $ans->score;
+                }
+
+                return $scoringService->scoreObjectiveQuestion($q, $ans->answer_data ?? []);
+            };
+
+            $typeTotals = ['pg' => 0.0, 'pg_kompleks' => 0.0, 'menjodohkan' => 0.0, 'benar_salah' => 0.0, 'uraian' => 0.0];
+            $pgCorrect = 0;
+            $details = [];
+
+            foreach ($questions as $qIdx => $q) {
+                $ans = $answersByQ->get($q->id);
+                $earned = $resolveScore($q, $ans);
+                $maxPts = (float) $q->weight;
+                if (isset($typeTotals[$q->type])) {
+                    $typeTotals[$q->type] += $earned;
+                }
+                if ($q->type === 'pg' && $maxPts > 0 && $earned >= $maxPts) {
+                    $pgCorrect++;
+                }
+
+                $oData = $ans?->answer_data ?? [];
+                $opts = $q->options ?? [];
+                $studentAns = '-';
+                $correctAns = '-';
+
+                if ($q->type === 'pg') {
+                    $selKey = $oData['selected'] ?? null;
+                    $selOpt = collect($opts)->firstWhere('key', $selKey);
+                    $corOpt = collect($opts)->first(fn ($o) => ! empty($o['is_correct']));
+                    $studentAns = $selKey ? ($selKey . '. ' . ($selOpt['text'] ?? '')) : '(Tidak dijawab)';
+                    $correctAns = $corOpt ? (($corOpt['key'] ?? '') . '. ' . ($corOpt['text'] ?? '')) : '-';
+                } elseif ($q->type === 'pg_kompleks') {
+                    $selKeys = is_array($oData['selected'] ?? null) ? $oData['selected'] : [];
+                    $corKeys = collect($opts)->filter(fn ($o) => ! empty($o['is_correct']))->pluck('key')->all();
+                    $studentAns = ! empty($selKeys) ? implode(', ', $selKeys) : '(Tidak dijawab)';
+                    $correctAns = ! empty($corKeys) ? implode(', ', $corKeys) : '-';
+                } elseif ($q->type === 'benar_salah') {
+                    $resp = is_array($oData['statements'] ?? null) ? $oData['statements'] : [];
+                    $studentAns = ! empty($resp)
+                        ? collect($resp)->map(fn ($v, $k) => $k . ':' . ($v ? 'Benar' : 'Salah'))->implode(', ')
+                        : '(Tidak dijawab)';
+                    $correctAns = collect($opts)->map(fn ($o) => ($o['key'] ?? '') . ':' . (! empty($o['correct']) ? 'Benar' : 'Salah'))->implode(', ');
+                } elseif ($q->type === 'menjodohkan') {
+                    $matches = is_array($oData['matches'] ?? null) ? $oData['matches'] : [];
+                    $studentAns = collect($opts)->map(fn ($p) => ($p['key'] ?? '') . '. ' . ($p['left'] ?? '') . ' → ' . (($matches[$p['key'] ?? ''] ?? '') ?: '-'))->implode(' | ');
+                    $correctAns = collect($opts)->map(fn ($p) => ($p['key'] ?? '') . ' → ' . ($p['right'] ?? ''))->implode(' | ');
+                } else {
+                    $rawText = trim((string) ($oData['text'] ?? ''));
+                    $onPaper = ! empty($oData['answered_on_paper']);
+                    $studentAns = $rawText !== '' ? $rawText : ($onPaper ? '(Dikumpulkan di kertas)' : '(Tidak dijawab)');
+                    $uMode = $opts['mode'] ?? 'manual';
+                    $correctAns = $uMode === 'auto_text'
+                        ? ('Kunci: ' . implode(', ', $opts['accepted_answers'] ?? []))
+                        : 'Koreksi Manual';
+                }
+
+                $status = ! $attempt
+                    ? 'none'
+                    : ($q->type === 'uraian' && ($opts['mode'] ?? 'manual') !== 'auto_text' && ! ($ans?->is_graded)
+                        ? 'manual'
+                        : ($maxPts > 0 && $earned >= $maxPts ? 'correct' : ($earned > 0 ? 'partial' : 'wrong')));
+
+                $details[] = [
+                    'no' => $qIdx + 1,
+                    'type' => match ($q->type) {
+                        'pg' => 'Pilihan Ganda',
+                        'pg_kompleks' => 'PG Kompleks',
+                        'benar_salah' => 'Benar / Salah',
+                        'menjodohkan' => 'Menjodohkan',
+                        default => 'Uraian',
+                    },
+                    'question' => $q->question_text,
+                    'student_answer' => $studentAns,
+                    'correct_answer' => $correctAns,
+                    'earned' => round($earned, 2),
+                    'weight' => round($maxPts, 2),
+                    'status' => $status,
+                    'note' => $ans?->teacher_note,
+                ];
+            }
+
+            $totalScore = round(array_sum($typeTotals), 2);
+            $statusLabel = ! $attempt
+                ? 'Tidak Mengerjakan'
+                : match ($attempt->status) {
+                    'submitted' => 'Selesai',
+                    'auto_submitted' => 'Selesai (Otomatis)',
+                    'locked' => 'Terkunci',
+                    default => 'Mengerjakan',
+                };
+
+            return [
+                'id' => $student->id,
+                'nis' => $student->nis ?? '-',
+                'name' => $student->name ?? '-',
+                'kelas' => $student->kelas ?? '-',
+                'ruang' => $student->ruang ?: '-',
+                'took_exam' => (bool) $attempt,
+                'status_label' => $statusLabel,
+                'answered_count' => $answeredCount,
+                'pg_correct' => $pgCorrect,
+                'pg_count' => $pgCount,
+                'pg_score' => round($typeTotals['pg'], 2),
+                'pgk_score' => round($typeTotals['pg_kompleks'], 2),
+                'match_score' => round($typeTotals['menjodohkan'], 2),
+                'bs_score' => round($typeTotals['benar_salah'], 2),
+                'essay_score' => round($typeTotals['uraian'], 2),
+                'total_score' => $totalScore,
+                'violation_count' => (int) ($attempt?->violation_count ?? 0),
+                'details' => $details,
+            ];
+        })->values()->all();
+
+        $html = view('exams.rekap_html', [
+            'exam' => $exam,
+            'totalQuestions' => $totalQuestions,
+            'pgCount' => $pgCount,
+            'classes' => $classes,
+            'studentsData' => $studentsPayload,
+        ])->render();
+
+        $filename = 'rekap_' . Str::slug($exam->title) . '.html';
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    }
+
     private function compareClassNames(string $a, string $b): int
     {
         $parse = function (string $kelas): array {

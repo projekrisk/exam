@@ -75,7 +75,10 @@
     @endphp
     @if($canExportMonitor)
     <a href="{{ route('exams.export', $exam) }}" class="px-3 py-1.5 bg-notion-text text-white rounded-md text-sm font-medium hover:bg-black flex items-center gap-1.5">
-      <i data-lucide="download" class="w-4 h-4"></i> Unduh
+      <i data-lucide="download" class="w-4 h-4"></i> Unduh Excel
+    </a>
+    <a href="{{ route('exams.export-html', $exam) }}" class="px-3 py-1.5 bg-white border border-notion-border text-notion-text rounded-md text-sm font-medium hover:bg-notion-hover flex items-center gap-1.5">
+      <i data-lucide="file-code-2" class="w-4 h-4 text-notion-blue"></i> Rekap HTML
     </a>
     @else
     <button type="button" onclick="showNoticeModal('{{ $exam->effectiveStatus() === 'finished' ? 'Menunggu Rilis Nilai' : 'Ujian Belum Selesai' }}', '{{ $exam->effectiveStatus() === 'finished' ? 'Nilai belum dapat diunduh sebelum panitia merilis nilai.' : 'Nilai belum dapat diunduh sebelum ujian selesai.' }}')" class="px-3 py-1.5 bg-notion-hover border border-notion-border text-notion-gray rounded-md text-sm font-medium flex items-center gap-1.5">

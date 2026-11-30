@@ -136,6 +136,9 @@
                 <a href="{{ route('exams.export', $exam) }}" class="flex items-center gap-2.5 px-3.5 py-2 text-sm text-notion-text hover:bg-notion-hover transition-colors">
                   <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Unduh Excel (.xlsx)
                 </a>
+                <a href="{{ route('exams.export-html', $exam) }}" class="flex items-center gap-2.5 px-3.5 py-2 text-sm text-notion-text hover:bg-notion-hover transition-colors">
+                  <i data-lucide="file-code-2" class="w-4 h-4 text-notion-blue"></i> Unduh Rekap HTML
+                </a>
                 @endif
                 @if(auth()->user()->isAdmin() && $exam->effectiveStatus() === 'finished' && !$exam->scores_released)
                 <form method="POST" action="{{ route('exams.release-scores', $exam) }}" onsubmit="return handleConfirmSubmit(event, 'Rilis nilai ujian {{ $exam->title }} agar dapat dilihat oleh siswa?', 'Konfirmasi Rilis Nilai', 'Ya, Rilis Nilai', 'info')">
@@ -213,6 +216,9 @@
             @if($mobileStatus === 'finished' && ($exam->execution_mode === 'mandiri' || $exam->scores_released || auth()->user()->isAdmin()))
             <a href="{{ route('exams.export', $exam) }}" class="px-3 py-1.5 bg-white border border-notion-border rounded text-sm font-medium inline-flex items-center gap-1">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i> Excel
+            </a>
+            <a href="{{ route('exams.export-html', $exam) }}" class="px-3 py-1.5 bg-white border border-notion-border rounded text-sm font-medium inline-flex items-center gap-1">
+              <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-notion-blue"></i> HTML
             </a>
             @endif
             @if((auth()->user()->isAdmin() || $mobileCreator) && $mobileStatus !== 'ongoing')
