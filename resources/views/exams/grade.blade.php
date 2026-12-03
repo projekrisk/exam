@@ -15,10 +15,10 @@
 
   <div class="flex flex-wrap items-center gap-2">
     <a href="{{ route('exams.export', $exam) }}" class="px-3.5 py-2 bg-white border border-notion-border text-notion-text rounded-md text-sm font-medium hover:bg-notion-hover transition-colors inline-flex items-center gap-1.5 shadow-sm">
-      <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Unduh Excel (.xlsx)
+      <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Unduh
     </a>
     <a href="{{ route('exams.export-html', $exam) }}" class="px-3.5 py-2 bg-white border border-notion-border text-notion-text rounded-md text-sm font-medium hover:bg-notion-hover transition-colors inline-flex items-center gap-1.5 shadow-sm">
-      <i data-lucide="file-code-2" class="w-4 h-4 text-notion-blue"></i> Unduh Rekap HTML
+      <i data-lucide="file-code-2" class="w-4 h-4 text-notion-blue"></i> Reka
     </a>
   @if($exam->scores_finalized)
       <span class="px-3 py-2 rounded-md text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5">
@@ -31,7 +31,7 @@
     <form method="POST" action="{{ route('exams.finalize-scores', $exam) }}" onsubmit="return handleConfirmSubmit(event, 'Setelah difinalisasi, seluruh nilai peserta akan dikunci permanen dan disimpan ke menu Daftar Nilai (tetap tersimpan meskipun jadwal ujian dihapus). Lanjutkan?', 'Finalisasi &amp; Kunci Nilai', 'Ya, Finalisasi', 'info')">
       @csrf
       <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm font-medium hover:bg-emerald-700 transition-colors inline-flex items-center gap-2 shadow-sm">
-        <i data-lucide="lock" class="w-4 h-4"></i> Finalisasi &amp; Kunci Nilai
+        <i data-lucide="lock" class="w-4 h-4"></i> Finalisasi
       </button>
     </form>
   @endif
