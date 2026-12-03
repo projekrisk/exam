@@ -39,7 +39,7 @@
     </form>
 
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-      <a href="{{ route('exams.absent-summary') }}" class="px-3.5 py-2 bg-white border border-notion-border text-notion-text text-sm font-medium rounded-md hover:bg-notion-hover transition-colors flex items-center justify-center gap-1.5 shadow-sm shrink-0">
+      <a href="{{ route('exams.absent-summary') }}" target="_blank" class="px-3.5 py-2 bg-white border border-notion-border text-notion-text text-sm font-medium rounded-md hover:bg-notion-hover transition-colors flex items-center justify-center gap-1.5 shadow-sm shrink-0">
         <i data-lucide="user-x" class="w-4 h-4 text-notion-red"></i> Rekap
       </a>
       @if(auth()->user()->isAdmin() || auth()->user()->isGuru())

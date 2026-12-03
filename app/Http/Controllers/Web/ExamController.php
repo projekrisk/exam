@@ -1123,7 +1123,9 @@ class ExamController extends Controller
             ];
         })->values();
 
-        return view('exams.absent_summary', compact('recaps', 'classes', 'kelas', 'date'));
+        $settings = $this->loadSchoolSettings();
+
+        return view('exams.absent_summary', compact('recaps', 'classes', 'kelas', 'date', 'settings'));
     }
 
     public function absentList(Request $request, Exam $exam): View
@@ -1167,7 +1169,19 @@ class ExamController extends Controller
             'absent' => $absentStudents->count(),
         ];
 
-        return view('exams.absent_list', compact('exam', 'absentStudents', 'stats', 'classes', 'rooms', 'kelas', 'ruang'));
+        $settings = $this->loadSchoolSettings();
+
+        return view('exams.absent_list', compact('exam', 'absentStudents', 'stats', 'classes', 'rooms', 'kelas', 'ruang', 'settings'));
+    }
+
+    private function loadSchoolSettings(): array
+    {
+        return array_merge([
+            'school_name' => 'SMAN 1 Malingping',
+            'school_logo_path' => '',
+            'activity_name' => 'Penilaian Sumatif Akhir Semester',
+            'academic_year' => '2026/2027',
+        ], \App\Models\AppSetting::allMap());
     }
 
     private function sortedActiveStudents()
