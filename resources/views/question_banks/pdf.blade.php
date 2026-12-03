@@ -235,7 +235,7 @@
             <div class="q-row">
               <div class="q-num">{{ $idx + 1 }}.</div>
               <div class="q-body">
-                <div class="q-text">{{ $q->question_text }}</div>
+                <div class="q-text">{!! strip_tags($q->question_text, '<b><strong><i><em><u><br><p>') !!}</div>
                 @if(!empty($q->media_path))
                   <img src="{{ asset('uploads/soal/' . $q->media_path) }}" alt="Gambar Soal {{ $idx + 1 }}" class="q-img">
                 @endif

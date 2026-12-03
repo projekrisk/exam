@@ -210,6 +210,12 @@
         .replace(/"/g, '&quot;');
     }
 
+    function escFormatted(str) {
+      return esc(str)
+        .replace(/&lt;(\/?(b|strong|i|em|u))&gt;/gi, '<$1>')
+        .replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+    }
+
     function fmtScore(val) {
       const n = Number(val || 0);
       return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
@@ -243,7 +249,7 @@
               <span class="badge badge-gray mono">Poin: ${fmtScore(d.earned)} / ${fmtScore(d.weight)}</span>
             </div>
           </div>
-          <p class="q-text">${esc(d.question)}</p>
+          <p class="q-text">${escFormatted(d.question)}</p>
           <div class="q-ans">
             <div><strong>Jawaban Siswa:</strong> ${esc(d.student_answer)}</div>
             <div><strong>Kunci / Acuan:</strong> ${esc(d.correct_answer)}</div>

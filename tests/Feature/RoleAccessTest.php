@@ -209,4 +209,68 @@ class RoleAccessTest extends TestCase
             ->assertSee('Meja 01')
             ->assertSee('Zigzag');
     }
+
+    public function test_absent_summary_and_monitor_absent_list(): void
+    {
+        $panitia = User::factory()->create(['username' => 'panitia_absen', 'role' => 'panitia']);
+        $subject = \App\Models\Subject::create(['code' => 'IPA', 'name' => 'IPA Terpadu']);
+        $bank = \App\Models\QuestionBank::create([
+            'subject_id' => $subject->id,
+            'teacher_id' => $panitia->id,
+            'title' => 'Bank IPA',
+            'target_classes' => ['X-E1'],
+            'is_ready' => true,
+        ]);
+
+        $exam = \App\Models\Exam::create([
+            'question_bank_id' => $bank->id,
+            'subject_id' => $subject->id,
+            'created_by' => $panitia->id,
+            'title' => 'Ujian IPA Sesi 1',
+            'execution_mode' => 'terpusat',
+            'target_classes' => ['X-E1'],
+            'start_at' => now()->subHour(),
+            'end_at' => now()->addHour(),
+            'duration_minutes' => 60,
+            'status' => 'active',
+        ]);
+
+        $present = \App\Models\Student::create([
+            'nis' => '77001',
+            'nisn' => '0077001',
+            'name' => 'Siswa Hadir',
+            'kelas' => 'X-E1',
+            'ruang' => 'Ruang 1',
+            'is_active' => true,
+        ]);
+        \App\Models\Student::create([
+            'nis' => '77002',
+            'nisn' => '0077002',
+            'name' => 'Siswa Absen',
+            'kelas' => 'X-E1',
+            'ruang' => 'Ruang 1',
+            'is_active' => true,
+        ]);
+
+        \App\Models\ExamAttempt::create([
+            'exam_id' => $exam->id,
+            'student_id' => $present->id,
+            'device_id' => 'dev-1',
+            'started_at' => now()->subMinutes(30),
+            'must_end_at' => now()->addMinutes(30),
+            'status' => 'in_progress',
+        ]);
+
+        $this->actingAs($panitia)->get('/ujian/rekap-absen')
+            ->assertOk()
+            ->assertSee('Ujian IPA Sesi 1')
+            ->assertSee('Siswa Absen')
+            ->assertDontSee('Siswa Hadir');
+
+        $this->actingAs($panitia)->get("/ujian/{$exam->id}/absen")
+            ->assertOk()
+            ->assertSee('Siswa Absen')
+            ->assertSee('77002')
+            ->assertDontSee('Siswa Hadir');
+    }
 }

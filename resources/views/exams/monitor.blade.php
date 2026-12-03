@@ -70,6 +70,9 @@
       <i data-lucide="refresh-cw" class="w-4 h-4"></i> Muat Ulang
     </a>
     @endif
+    <a href="{{ route('exams.absent-list', $exam) }}" class="px-3 py-1.5 bg-white border border-notion-border text-notion-text rounded-md text-sm font-medium hover:bg-notion-hover flex items-center gap-1.5">
+      <i data-lucide="user-x" class="w-4 h-4 text-notion-red"></i> Absen
+    </a>
     @php
       $canExportMonitor = $exam->effectiveStatus() === 'finished' && ($exam->execution_mode === 'mandiri' || !auth()->user()->isGuru() || $exam->scores_released);
     @endphp

@@ -139,7 +139,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <p class="font-semibold text-notion-text flex-1 min-w-0">
                     <span class="text-notion-gray mr-1">Soal #{{ $oqIdx + 1 }}:</span>
-                    {{ $oq->question_text }}
+                    {!! strip_tags($oq->question_text, '<b><strong><i><em><u><br><p>') !!}
                   </p>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <span class="px-2 py-0.5 rounded text-xs font-semibold border {{ $statusClass }}">{{ $statusLabel }}</span>

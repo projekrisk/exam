@@ -1082,6 +1082,107 @@ class ExamController extends Controller
         ]);
     }
 
+    public function absentSummary(Request $request): View
+    {
+        $user = $request->user();
+        $kelas = trim((string) $request->query('kelas', ''));
+        $date = trim((string) $request->query('date', ''));
+
+        $exams = Exam::with(['subject', 'questionBank'])
+            ->where('status', '!=', 'draft')
+            ->when($user->isGuru(), fn ($q) => $q->where(fn ($sub) => $sub
+                ->where('created_by', $user->id)
+                ->orWhereHas('questionBank', fn ($qb) => $qb->where('teacher_id', $user->id))))
+            ->when($date !== '', fn ($q) => $q->whereDate('start_at', $date))
+            ->orderBy('start_at')
+            ->get();
+
+        $activeStudents = $this->sortedActiveStudents();
+        $classes = $activeStudents->pluck('kelas')
+            ->filter()
+            ->unique()
+            ->sort(fn (string $a, string $b) => $this->compareClassNames($a, $b))
+            ->values();
+
+        $attemptsByExam = ExamAttempt::whereIn('exam_id', $exams->pluck('id'))
+            ->get(['exam_id', 'student_id'])
+            ->groupBy('exam_id')
+            ->map(fn ($items) => $items->pluck('student_id')->flip());
+
+        $recaps = $exams->map(function (Exam $exam) use ($activeStudents, $attemptsByExam, $kelas) {
+            $attemptedMap = $attemptsByExam->get($exam->id, collect());
+            $target = $activeStudents->filter(fn (Student $st) => $exam->isAvailableForClass((string) $st->kelas));
+            $filteredTarget = $kelas !== '' ? $target->where('kelas', $kelas) : $target;
+            $absent = $filteredTarget->filter(fn (Student $st) => ! $attemptedMap->has($st->id))->values();
+
+            return [
+                'exam' => $exam,
+                'target_count' => $filteredTarget->count(),
+                'present_count' => $filteredTarget->count() - $absent->count(),
+                'absent_students' => $absent,
+            ];
+        })->values();
+
+        return view('exams.absent_summary', compact('recaps', 'classes', 'kelas', 'date'));
+    }
+
+    public function absentList(Request $request, Exam $exam): View
+    {
+        $this->authorizeExamAccess($request, $exam);
+        $exam->load(['subject', 'questionBank']);
+
+        $kelas = trim((string) $request->query('kelas', ''));
+        $ruang = trim((string) $request->query('ruang', ''));
+
+        $activeStudents = $this->sortedActiveStudents();
+        $attemptedMap = ExamAttempt::where('exam_id', $exam->id)->pluck('student_id')->flip();
+
+        $targetStudents = $activeStudents
+            ->filter(fn (Student $st) => $exam->isAvailableForClass((string) $st->kelas))
+            ->values();
+
+        $classes = $targetStudents->pluck('kelas')
+            ->filter()
+            ->unique()
+            ->sort(fn (string $a, string $b) => $this->compareClassNames($a, $b))
+            ->values();
+
+        $rooms = $targetStudents->pluck('ruang')
+            ->filter(fn ($r) => trim((string) $r) !== '')
+            ->unique()
+            ->sort(fn (string $a, string $b) => strnatcasecmp($a, $b))
+            ->values();
+
+        $filteredTarget = $targetStudents
+            ->when($kelas !== '', fn ($c) => $c->where('kelas', $kelas))
+            ->when($ruang !== '', fn ($c) => $c->where('ruang', $ruang));
+
+        $absentStudents = $filteredTarget
+            ->filter(fn (Student $st) => ! $attemptedMap->has($st->id))
+            ->values();
+
+        $stats = [
+            'target' => $filteredTarget->count(),
+            'present' => $filteredTarget->count() - $absentStudents->count(),
+            'absent' => $absentStudents->count(),
+        ];
+
+        return view('exams.absent_list', compact('exam', 'absentStudents', 'stats', 'classes', 'rooms', 'kelas', 'ruang'));
+    }
+
+    private function sortedActiveStudents()
+    {
+        return Student::where('is_active', true)
+            ->get()
+            ->sort(function (Student $a, Student $b) {
+                $kelasCmp = $this->compareClassNames((string) $a->kelas, (string) $b->kelas);
+                return $kelasCmp !== 0
+                    ? $kelasCmp
+                    : strnatcasecmp((string) $a->name, (string) $b->name);
+            })
+            ->values();
+    }
+
     private function compareClassNames(string $a, string $b): int
     {
         $parse = function (string $kelas): array {

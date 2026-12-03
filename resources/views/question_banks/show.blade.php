@@ -177,7 +177,7 @@
             </div>
 
             <div id="q-detail-{{ $q->id }}" class="hidden px-5 pb-5 pt-3 bg-notion-sidebar/25 border-t border-notion-border space-y-3">
-              <p class="text-sm text-notion-text whitespace-pre-line leading-relaxed">{{ $q->question_text }}</p>
+              <div class="text-sm text-notion-text whitespace-pre-line leading-relaxed">{!! strip_tags($q->question_text, '<b><strong><i><em><u><br><p>') !!}</div>
 
               @if($q->media_path)
                 <img src="{{ asset('uploads/soal/' . $q->media_path) }}" alt="Media Soal" class="max-h-52 rounded-lg border border-notion-border">
@@ -286,8 +286,18 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium mb-1">Pertanyaan</label>
-        <textarea name="question_text" id="q-text" rows="3" required placeholder="Tulis pertanyaan di sini..." class="w-full border border-notion-border rounded-md px-3 py-2 text-sm focus:outline-none focus:border-notion-blue"></textarea>
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-sm font-medium">Pertanyaan</label>
+          <div class="inline-flex items-center gap-1 bg-notion-sidebar border border-notion-border rounded-md p-0.5">
+            <button type="button" onmousedown="event.preventDefault(); formatQuestionText('bold')" class="px-2 py-0.5 text-xs font-bold rounded hover:bg-white text-notion-text" title="Tebal (Bold)">B</button>
+            <button type="button" onmousedown="event.preventDefault(); formatQuestionText('italic')" class="px-2 py-0.5 text-xs italic font-serif rounded hover:bg-white text-notion-text" title="Miring (Italic)">I</button>
+            <button type="button" onmousedown="event.preventDefault(); formatQuestionText('underline')" class="px-2 py-0.5 text-xs underline rounded hover:bg-white text-notion-text" title="Garis Bawah (Underline)">U</button>
+          </div>
+        </div>
+        <div id="q-text-editor" contenteditable="true" oninput="syncQuestionEditor()" onblur="syncQuestionEditor()"
+             class="w-full min-h-[84px] max-h-60 overflow-y-auto border border-notion-border rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:border-notion-blue leading-relaxed"
+             data-placeholder="Tulis pertanyaan di sini..."></div>
+        <textarea name="question_text" id="q-text" rows="3" class="hidden"></textarea>
       </div>
 
       <div class="space-y-2">
@@ -574,7 +584,7 @@
       setBsSingleValue({});
       switchQuestionType();
       lucide.createIcons();
-      document.getElementById('q-text')?.focus();
+      document.getElementById('q-text-editor')?.focus();
     } catch (e) {
       showToast('error', 'Terjadi kesalahan jaringan saat menyimpan soal.');
     } finally {
@@ -674,6 +684,8 @@
     document.getElementById('q-remove-media').value = '0';
     document.getElementById('q-existing-media').classList.add('hidden');
     document.getElementById('q-text').value = '';
+    const editor = document.getElementById('q-text-editor');
+    if (editor) editor.innerHTML = '';
     document.getElementById('q-weight').value = '1';
 
     const mediaInput = document.getElementById('q-media-input');
@@ -714,6 +726,11 @@
     setModernSelectValue('q-scoring-mode', q.scoring_mode || 'full');
     document.getElementById('q-weight').value = q.weight;
     document.getElementById('q-text').value = q.question_text;
+    const editor = document.getElementById('q-text-editor');
+    if (editor) {
+      const hasTags = /<(b|strong|i|em|u|br|p)\b/i.test(q.question_text || '');
+      editor.innerHTML = hasTags ? q.question_text : (q.question_text || '').replace(/\n/g, '<br>');
+    }
 
     if (q.media_url) {
       document.getElementById('q-existing-media').classList.remove('hidden');
@@ -829,6 +846,61 @@
       panelUraian.classList.remove('hidden');
     }
   }
+
+  function sanitizeQuestionHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = (html || '')
+      .replace(/<div(\s[^>]*)?>/gi, '<br>')
+      .replace(/<\/div>/gi, '')
+      .replace(/<p(\s[^>]*)?>/gi, '')
+      .replace(/<\/p>/gi, '<br>');
+
+    function cleanNode(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.textContent
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'br') return '<br>';
+      const inner = Array.from(node.childNodes).map(cleanNode).join('');
+      if (tag === 'b' || tag === 'strong') return `<b>${inner}</b>`;
+      if (tag === 'i' || tag === 'em') return `<i>${inner}</i>`;
+      if (tag === 'u') return `<u>${inner}</u>`;
+      return inner;
+    }
+
+    return Array.from(tmp.childNodes).map(cleanNode).join('')
+      .replace(/^(<br>)+|(<br>)+$/g, '');
+  }
+
+  function syncQuestionEditor() {
+    const editor = document.getElementById('q-text-editor');
+    const hidden = document.getElementById('q-text');
+    if (!editor || !hidden) return;
+    const plain = (editor.innerText || editor.textContent || '').trim();
+    hidden.value = plain === '' ? '' : sanitizeQuestionHtml(editor.innerHTML);
+  }
+
+  function formatQuestionText(cmd) {
+    const editor = document.getElementById('q-text-editor');
+    if (!editor) return;
+    editor.focus();
+    document.execCommand(cmd, false, null);
+    syncQuestionEditor();
+  }
+
+  document.getElementById('question-form')?.addEventListener('submit', function (e) {
+    syncQuestionEditor();
+    const hidden = document.getElementById('q-text');
+    if (!hidden || !hidden.value.trim()) {
+      e.preventDefault();
+      alert('Pertanyaan wajib diisi.');
+      document.getElementById('q-text-editor')?.focus();
+    }
+  });
 </script>
 @endpush
 @endsection

@@ -94,6 +94,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/ujian', [ExamController::class, 'index'])->name('exams.index');
+    Route::get('/ujian/rekap-absen', [ExamController::class, 'absentSummary'])->name('exams.absent-summary')->middleware('role:super_admin,admin,panitia,guru');
     Route::get('/ujian/buat', [ExamController::class, 'create'])->name('exams.create')->middleware('role:super_admin,admin,panitia,guru');
     Route::post('/ujian', [ExamController::class, 'store'])->name('exams.store')->middleware('role:super_admin,admin,panitia,guru');
     Route::get('/ujian/{exam}/ubah', [ExamController::class, 'edit'])->name('exams.edit')->middleware('role:super_admin,admin,panitia,guru');
@@ -104,6 +105,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/ujian/{exam}/status', [ExamController::class, 'updateStatus'])->name('exams.status');
     Route::post('/ujian/{exam}/rilis-nilai', [ExamController::class, 'releaseScores'])->name('exams.release-scores')->middleware('role:super_admin,admin,panitia');
     Route::get('/ujian/{exam}/pantau', [ExamController::class, 'monitor'])->name('exams.monitor');
+    Route::get('/ujian/{exam}/absen', [ExamController::class, 'absentList'])->name('exams.absent-list');
     Route::post('/sesi-ujian/{attempt}/reset-perangkat', [ExamController::class, 'resetDevice'])->name('attempts.reset-device');
     Route::post('/sesi-ujian/{attempt}/buka-kunci', [ExamController::class, 'unlockAttempt'])->name('attempts.unlock');
     Route::post('/sesi-ujian/{attempt}/paksa-selesai', [ExamController::class, 'forceSubmit'])->name('attempts.force-submit');

@@ -295,7 +295,7 @@ class QuestionBankController extends Controller
         $question = Question::create([
             'question_bank_id' => $questionBank->id,
             'type' => $validated['type'],
-            'question_text' => $validated['question_text'],
+            'question_text' => strip_tags($validated['question_text'], '<b><strong><i><em><u><br><p>'),
             'media_path' => $mediaPath,
             'options' => $options,
             'scoring_mode' => $validated['scoring_mode'] ?? 'full',
@@ -341,7 +341,7 @@ class QuestionBankController extends Controller
 
         $question->update([
             'type' => $validated['type'],
-            'question_text' => $validated['question_text'],
+            'question_text' => strip_tags($validated['question_text'], '<b><strong><i><em><u><br><p>'),
             'media_path' => $mediaPath,
             'options' => $options,
             'scoring_mode' => $validated['scoring_mode'] ?? 'full',
