@@ -50,6 +50,36 @@
   </div>
 @endif
 
+<form method="GET" action="{{ route('exams.grade', $exam) }}" class="bg-white border border-notion-border rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end shadow-sm">
+  <div class="flex-1 min-w-0">
+    <label class="block text-xs font-medium text-notion-gray mb-1">Cari Siswa</label>
+    <div class="relative">
+      <i data-lucide="search" class="w-4 h-4 text-notion-gray absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+      <input type="text" name="q" value="{{ $search ?? '' }}" placeholder="Nama siswa atau NIS..."
+             class="w-full border border-notion-border rounded-md pl-9 pr-3 py-2 text-sm focus:outline-none focus:border-notion-blue">
+    </div>
+  </div>
+  <div class="w-full sm:w-48">
+    <label class="block text-xs font-medium text-notion-gray mb-1">Filter Kelas</label>
+    <select name="kelas" onchange="this.form.submit()" class="modern-select w-full">
+      <option value="">Semua Kelas</option>
+      @foreach(($classes ?? collect()) as $c)
+        <option value="{{ $c }}" {{ ($kelas ?? '') === $c ? 'selected' : '' }}>{{ $c }}</option>
+      @endforeach
+    </select>
+  </div>
+  <div class="flex items-center gap-2">
+    <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-notion-blue text-white rounded-md text-sm font-medium hover:bg-notion-blueHover transition-colors">
+      Terapkan
+    </button>
+    @if(($search ?? '') !== '' || ($kelas ?? '') !== '')
+      <a href="{{ route('exams.grade', $exam) }}" class="px-3 py-2 bg-white border border-notion-border rounded-md text-sm text-notion-gray hover:bg-notion-hover transition-colors">
+        Reset
+      </a>
+    @endif
+  </div>
+</form>
+
 <div class="border border-notion-border rounded-xl bg-white overflow-hidden shadow-sm divide-y divide-notion-border">
   @forelse($attempts as $idx => $attempt)
   <div>

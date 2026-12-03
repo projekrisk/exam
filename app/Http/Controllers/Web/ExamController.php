@@ -527,14 +527,42 @@ class ExamController extends Controller
         $objectiveQuestions = $allQuestions->where('type', '!=', 'uraian')->values();
         $essayQuestions = $allQuestions->where('type', 'uraian')->values();
 
-        $attempts = ExamAttempt::with(['student', 'answers'])
+        $kelas = trim((string) $request->query('kelas', ''));
+        $search = trim((string) $request->query('q', ''));
+
+        $allAttempts = ExamAttempt::with(['student', 'answers'])
             ->where('exam_id', $exam->id)
             ->whereIn('status', ['submitted', 'auto_submitted'])
-            ->orderBy('grading_status')
-            ->orderBy('id')
             ->get();
 
-        return view('exams.grade', compact('exam', 'objectiveQuestions', 'essayQuestions', 'attempts'));
+        $classes = $allAttempts->pluck('student.kelas')
+            ->filter()
+            ->unique()
+            ->sort(fn (string $a, string $b) => $this->compareClassNames($a, $b))
+            ->values();
+
+        $attempts = $allAttempts
+            ->filter(function (ExamAttempt $att) use ($kelas, $search) {
+                if ($kelas !== '' && (string) ($att->student->kelas ?? '') !== $kelas) {
+                    return false;
+                }
+                if ($search !== '') {
+                    $qLower = mb_strtolower($search);
+                    $nameMatch = str_contains(mb_strtolower((string) ($att->student->name ?? '')), $qLower);
+                    $nisMatch = str_contains(mb_strtolower((string) ($att->student->nis ?? '')), $qLower);
+                    if (! $nameMatch && ! $nisMatch) {
+                        return false;
+                    }
+                }
+                return true;
+            })
+            ->sort(fn (ExamAttempt $a, ExamAttempt $b) => strnatcasecmp(
+                (string) ($a->student->name ?? ''),
+                (string) ($b->student->name ?? '')
+            ))
+            ->values();
+
+        return view('exams.grade', compact('exam', 'objectiveQuestions', 'essayQuestions', 'attempts', 'classes', 'kelas', 'search'));
     }
 
     public function saveEssayGrade(Request $request, ExamAttempt $attempt, ExamScoringService $scoringService): RedirectResponse
