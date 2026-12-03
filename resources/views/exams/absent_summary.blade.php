@@ -117,11 +117,7 @@
       padding: 2.2mm 3mm;
       background: #f3f4f6;
       border-bottom: 0.8px solid #000000;
-      cursor: pointer;
-      user-select: none;
     }
-    .recap-section.is-collapsed .recap-header { border-bottom: none; }
-    .recap-section.is-collapsed .recap-body { display: none; }
     .recap-head-left { flex: 1; min-width: 0; }
     .recap-exam-title { font-size: 9.5pt; font-weight: 800; }
     .recap-exam-meta { font-size: 8pt; color: #374151; margin-top: 0.5mm; }
@@ -136,7 +132,6 @@
       background: #ffffff;
     }
     .pill-absent { background: #fee2e2; border-color: #991b1b; color: #7f1d1d; }
-    .chev { font-size: 10pt; font-weight: 700; width: 14px; text-align: center; }
 
     table.print-table {
       width: 100%;
@@ -164,7 +159,6 @@
       .no-print { display: none !important; }
       .pages-wrap { padding: 0; gap: 0; }
       .sheet { width: 100%; min-height: auto; padding: 0; box-shadow: none; }
-      .recap-section.is-collapsed { display: none !important; }
     }
   </style>
 </head>
@@ -196,8 +190,6 @@
     </form>
 
     <div class="toolbar-actions">
-      <button type="button" onclick="toggleAllRecaps(true)" class="btn">Buka Semua</button>
-      <button type="button" onclick="toggleAllRecaps(false)" class="btn">Tutup Semua</button>
       <a href="{{ route('exams.index') }}" class="btn">Kembali</a>
       <button type="button" onclick="window.print()" class="btn btn-primary">Cetak / Simpan PDF (Ctrl+P)</button>
     </div>
@@ -222,13 +214,13 @@
         <div class="doc-title-year">TAHUN AJARAN {{ strtoupper($settings['academic_year'] ?: '2026/2027') }}</div>
       </div>
 
-      @forelse($recaps as $idx => $recap)
+      @forelse($recaps as $recap)
         @php
           $ex = $recap['exam'];
           $absent = $recap['absent_students'];
         @endphp
-        <div class="recap-section {{ $idx === 0 ? '' : 'is-collapsed' }}" id="recap-{{ $ex->id }}">
-          <div class="recap-header" onclick="toggleRecap('recap-{{ $ex->id }}')">
+        <div class="recap-section" id="recap-{{ $ex->id }}">
+          <div class="recap-header">
             <div class="recap-head-left">
               <div class="recap-exam-title">{{ $ex->title }} ({{ $ex->subject->name ?? '-' }})</div>
               <div class="recap-exam-meta">
@@ -240,7 +232,6 @@
               <span class="pill mono">Target: {{ $recap['target_count'] }}</span>
               <span class="pill mono">Hadir: {{ $recap['present_count'] }}</span>
               <span class="pill pill-absent mono">Tidak Ikut: {{ $absent->count() }}</span>
-              <span class="chev no-print">{{ $idx === 0 ? '▾' : '▸' }}</span>
             </div>
           </div>
 
@@ -282,23 +273,5 @@
       @endforelse
     </section>
   </div>
-
-  <script>
-    function toggleRecap(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.toggle('is-collapsed');
-      const chev = el.querySelector('.chev');
-      if (chev) chev.textContent = el.classList.contains('is-collapsed') ? '▸' : '▾';
-    }
-
-    function toggleAllRecaps(open) {
-      document.querySelectorAll('.recap-section').forEach(el => {
-        el.classList.toggle('is-collapsed', !open);
-        const chev = el.querySelector('.chev');
-        if (chev) chev.textContent = open ? '▾' : '▸';
-      });
-    }
-  </script>
 </body>
 </html>
