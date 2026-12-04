@@ -40,7 +40,8 @@ class StudentAuthController extends Controller
         $forceUpdate = ($settings['app_force_update'] ?? '0') === '1';
         $minVersionCode = (int) ($settings['app_min_version_code'] ?? 1);
         $latestVersionName = (string) ($settings['app_latest_version_name'] ?? '1.0.0');
-        if ($forceUpdate && isset($validated['app_version_code']) && (int) $validated['app_version_code'] < $minVersionCode) {
+        $clientVersionCode = isset($validated['app_version_code']) ? (int) $validated['app_version_code'] : 0;
+        if ($forceUpdate && $clientVersionCode < $minVersionCode) {
             return response()->json([
                 'message' => "Versi aplikasi sudah usang. Silakan perbarui ke versi terbaru ({$latestVersionName}) di Play Store.",
             ], 426);

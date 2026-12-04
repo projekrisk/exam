@@ -285,7 +285,7 @@
                class="w-4 h-4 rounded border-notion-border text-notion-blue focus:ring-notion-blue">
         <span class="text-sm font-medium text-notion-text">Wajibkan Update Layar Penuh (Force Update)</span>
       </label>
-      <p class="text-xs text-notion-gray mt-1 ml-6.5">Jika dicentang, aplikasi versi lama tidak bisa digunakan sebelum diperbarui.</p>
+      <p class="text-xs text-notion-gray mt-1 ml-6.5">Jika dicentang, aplikasi versi lama (termasuk rilis lama yang belum memiliki layar update) akan ditolak saat login dan diminta memperbarui di Play Store.</p>
     </div>
 
     <div class="pt-2 flex justify-end">
