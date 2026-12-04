@@ -72,6 +72,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/pengaturan/app-list', [SettingController::class, 'storeBlacklistedApp'])->name('settings.apps.store');
         Route::post('/pengaturan/app-list/{blacklistedApp}/toggle', [SettingController::class, 'toggleBlacklistedApp'])->name('settings.apps.toggle');
         Route::delete('/pengaturan/app-list/{blacklistedApp}', [SettingController::class, 'destroyBlacklistedApp'])->name('settings.apps.destroy');
+        Route::post('/pengaturan/versi-aplikasi', [SettingController::class, 'updateAppVersion'])->name('settings.app-version');
         Route::post('/pengaturan/reset-siswa', [SettingController::class, 'resetStudents'])->name('settings.reset-students');
         Route::post('/pengaturan/reset-pengguna', [SettingController::class, 'resetUsers'])->name('settings.reset-users');
     });

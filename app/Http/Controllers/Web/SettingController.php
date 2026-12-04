@@ -18,7 +18,7 @@ class SettingController extends Controller
     public function index(Request $request): View
     {
         $tab = (string) $request->query('tab', 'instansi');
-        if (! in_array($tab, ['instansi', 'kegiatan', 'applist', 'reset'], true)) {
+        if (! in_array($tab, ['instansi', 'kegiatan', 'applist', 'aplikasi', 'reset'], true)) {
             $tab = 'instansi';
         }
 
@@ -121,6 +121,30 @@ class SettingController extends Controller
 
         return redirect()->route('settings.index', ['tab' => 'applist'])
             ->with('toast_success', 'Aplikasi dihapus dari daftar blacklist.');
+    }
+
+    public function updateAppVersion(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'app_min_version_code' => ['required', 'integer', 'min:1', 'max:999999'],
+            'app_latest_version_name' => ['required', 'string', 'max:32'],
+            'app_playstore_url' => ['nullable', 'url', 'max:500'],
+            'app_update_message' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $playstoreUrl = trim((string) ($validated['app_playstore_url'] ?? ''));
+        if ($playstoreUrl === '') {
+            $playstoreUrl = 'https://play.google.com/store/apps/details?id=com.smartm1.exambro';
+        }
+
+        AppSetting::setValue('app_min_version_code', (string) $validated['app_min_version_code']);
+        AppSetting::setValue('app_latest_version_name', trim($validated['app_latest_version_name']));
+        AppSetting::setValue('app_playstore_url', $playstoreUrl);
+        AppSetting::setValue('app_update_message', trim((string) ($validated['app_update_message'] ?? '')));
+        AppSetting::setValue('app_force_update', $request->boolean('app_force_update') ? '1' : '0');
+
+        return redirect()->route('settings.index', ['tab' => 'aplikasi'])
+            ->with('toast_success', 'Pengaturan versi aplikasi berhasil disimpan.');
     }
 
     public function resetStudents(Request $request): RedirectResponse

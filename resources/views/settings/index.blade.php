@@ -24,6 +24,10 @@
     <i data-lucide="shield-alert" class="w-4 h-4"></i> App List
     <span class="px-1.5 py-0.5 text-xs rounded bg-notion-hover text-notion-text tnum">{{ $blacklistedApps->where('is_active', true)->count() }}</span>
   </a>
+  <a href="{{ route('settings.index', ['tab' => 'aplikasi']) }}"
+     class="shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 {{ $tab === 'aplikasi' ? 'border-notion-blue text-notion-blue' : 'border-transparent text-notion-gray hover:text-notion-text' }}">
+    <i data-lucide="smartphone" class="w-4 h-4"></i> Versi Aplikasi
+  </a>
   <a href="{{ route('settings.index', ['tab' => 'reset']) }}"
      class="shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 {{ $tab === 'reset' ? 'border-notion-red text-notion-red' : 'border-transparent text-notion-gray hover:text-notion-red' }}">
     <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Data
@@ -229,6 +233,67 @@
       @endforelse
     </div>
   </div>
+</div>
+@elseif($tab === 'aplikasi')
+<div class="border border-notion-border rounded-lg bg-white p-6 shadow-sm w-full">
+  <div class="mb-4">
+    <h2 class="text-base font-semibold text-notion-text">Pengaturan Versi Aplikasi Android (Exambro)</h2>
+    <p class="text-sm text-notion-gray mt-0.5">
+      Jika <strong>Wajib Update</strong> diaktifkan, siswa yang membuka aplikasi dengan <code class="px-1 py-0.5 rounded bg-notion-hover font-mono text-xs">versionCode</code> lebih kecil dari batas minimal akan melihat layar penuh untuk memperbarui aplikasi melalui Play Store.
+    </p>
+  </div>
+
+  <form method="POST" action="{{ route('settings.app-version') }}" class="space-y-4">
+    @csrf
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Minimal Version Code (Android)</label>
+        <input type="number" name="app_min_version_code" min="1" max="999999" required
+               value="{{ old('app_min_version_code', $settings['app_min_version_code'] ?? '21') }}"
+               class="w-full border border-notion-border rounded-md px-3 py-2 text-sm font-mono tnum bg-white">
+        <p class="mt-1 text-xs text-notion-gray">Harus sama dengan <code class="font-mono">versionCode</code> di <code class="font-mono">ExambroM1/app/build.gradle.kts</code>.</p>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Versi Terbaru (Version Name)</label>
+        <input type="text" name="app_latest_version_name" required maxlength="32"
+               value="{{ old('app_latest_version_name', $settings['app_latest_version_name'] ?? '2.0.2') }}"
+               placeholder="Contoh: 2.0.2"
+               class="w-full border border-notion-border rounded-md px-3 py-2 text-sm font-mono bg-white">
+        <p class="mt-1 text-xs text-notion-gray">Ditampilkan sebagai informasi versi terbaru pada layar notifikasi update.</p>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Link Google Play Store</label>
+      <input type="url" name="app_playstore_url" maxlength="500"
+             value="{{ old('app_playstore_url', $settings['app_playstore_url'] ?? 'https://play.google.com/store/apps/details?id=com.smartm1.exambro') }}"
+             placeholder="https://play.google.com/store/apps/details?id=com.smartm1.exambro"
+             class="w-full border border-notion-border rounded-md px-3 py-2 text-sm font-mono bg-white">
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Pesan Notifikasi Update</label>
+      <textarea name="app_update_message" rows="2" maxlength="500"
+                placeholder="Versi aplikasi Exambro Anda sudah usang. Silakan perbarui aplikasi melalui Google Play Store untuk melanjutkan."
+                class="w-full border border-notion-border rounded-md px-3 py-2 text-sm bg-white">{{ old('app_update_message', $settings['app_update_message'] ?? 'Versi aplikasi Exambro Anda sudah usang. Silakan perbarui aplikasi melalui Google Play Store untuk melanjutkan.') }}</textarea>
+    </div>
+
+    <div class="pt-1">
+      <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+        <input type="checkbox" name="app_force_update" value="1"
+               {{ old('app_force_update', ($settings['app_force_update'] ?? '0') === '1') ? 'checked' : '' }}
+               class="w-4 h-4 rounded border-notion-border text-notion-blue focus:ring-notion-blue">
+        <span class="text-sm font-medium text-notion-text">Wajibkan Update Layar Penuh (Force Update)</span>
+      </label>
+      <p class="text-xs text-notion-gray mt-1 ml-6.5">Jika dicentang, aplikasi versi lama tidak bisa digunakan sebelum diperbarui.</p>
+    </div>
+
+    <div class="pt-2 flex justify-end">
+      <button type="submit" class="px-4 py-2 bg-notion-blue text-white rounded-md text-sm font-medium hover:bg-notion-blueHover transition-colors flex items-center gap-2">
+        <i data-lucide="save" class="w-4 h-4"></i> Simpan Versi Aplikasi
+      </button>
+    </div>
+  </form>
 </div>
 @elseif($tab === 'reset')
 <div class="space-y-5">

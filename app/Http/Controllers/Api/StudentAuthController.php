@@ -3,19 +3,48 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\Student;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class StudentAuthController extends Controller
 {
+    public function appVersion(): JsonResponse
+    {
+        $settings = AppSetting::allMap();
+
+        return response()->json([
+            'min_version_code' => (int) ($settings['app_min_version_code'] ?? 1),
+            'latest_version_name' => (string) ($settings['app_latest_version_name'] ?? '1.0.0'),
+            'force_update' => ($settings['app_force_update'] ?? '0') === '1',
+            'playstore_url' => (string) (($settings['app_playstore_url'] ?? '') !== ''
+                ? $settings['app_playstore_url']
+                : 'https://play.google.com/store/apps/details?id=com.smartm1.exambro'),
+            'update_message' => (string) (($settings['app_update_message'] ?? '') !== ''
+                ? $settings['app_update_message']
+                : 'Versi aplikasi Exambro Anda sudah usang. Silakan perbarui aplikasi melalui Google Play Store untuk melanjutkan.'),
+        ]);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'nis' => ['required', 'string', 'max:32'],
             'nisn' => ['required', 'string', 'max:32'],
             'device_id' => ['required', 'string', 'max:128'],
+            'app_version_code' => ['nullable', 'integer', 'min:1'],
         ]);
+
+        $settings = AppSetting::allMap();
+        $forceUpdate = ($settings['app_force_update'] ?? '0') === '1';
+        $minVersionCode = (int) ($settings['app_min_version_code'] ?? 1);
+        $latestVersionName = (string) ($settings['app_latest_version_name'] ?? '1.0.0');
+        if ($forceUpdate && isset($validated['app_version_code']) && (int) $validated['app_version_code'] < $minVersionCode) {
+            return response()->json([
+                'message' => "Versi aplikasi sudah usang. Silakan perbarui ke versi terbaru ({$latestVersionName}) di Play Store.",
+            ], 426);
+        }
 
         $student = Student::where('nis', trim($validated['nis']))->first();
 

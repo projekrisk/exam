@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\StudentExamController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/student')->group(function () {
+    Route::get('/app-version', [StudentAuthController::class, 'appVersion']);
     Route::post('/login', [StudentAuthController::class, 'login'])->middleware('throttle:30,1');
 
     Route::middleware('auth:sanctum')->group(function () {
