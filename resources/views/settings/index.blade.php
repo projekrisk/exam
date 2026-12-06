@@ -121,7 +121,6 @@
 <div class="space-y-5">
   <div class="border border-notion-border rounded-lg bg-white p-5 shadow-sm">
     <h2 class="text-base font-semibold mb-1">Tambah Aplikasi Blacklist</h2>
-    <p class="text-sm text-notion-gray mb-4">Aplikasi yang masuk daftar aktif akan terdeteksi di HP siswa.</p>
     <form method="POST" action="{{ route('settings.apps.store') }}" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
       @csrf
       <div>
@@ -237,39 +236,33 @@
 @elseif($tab === 'aplikasi')
 <div class="border border-notion-border rounded-lg bg-white p-6 shadow-sm w-full">
   <div class="mb-4">
-    <h2 class="text-base font-semibold text-notion-text">Pengaturan Versi Aplikasi Android (Exambro)</h2>
-    <p class="text-sm text-notion-gray mt-0.5">
-      Jika <strong>Wajib Update</strong> diaktifkan, siswa yang membuka aplikasi dengan <code class="px-1 py-0.5 rounded bg-notion-hover font-mono text-xs">versionCode</code> lebih kecil dari batas minimal akan melihat layar penuh untuk memperbarui aplikasi melalui Play Store.
-    </p>
+    <h2 class="text-base font-semibold text-notion-text">Versi</h2>
   </div>
 
   <form method="POST" action="{{ route('settings.app-version') }}" class="space-y-4">
     @csrf
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
-        <label class="block text-sm font-medium mb-1">Minimal Version Code (Android)</label>
+        <label class="block text-sm font-medium mb-1">Minimal Version Code</label>
         <input type="number" name="app_min_version_code" min="1" max="999999" required
                value="{{ old('app_min_version_code', $settings['app_min_version_code'] ?? '21') }}"
                class="w-full border border-notion-border rounded-md px-3 py-2 text-sm font-mono tnum bg-white">
-        <p class="mt-1 text-xs text-notion-gray">Harus sama dengan <code class="font-mono">versionCode</code> di <code class="font-mono">ExambroM1/app/build.gradle.kts</code>.</p>
       </div>
       <div>
-        <label class="block text-sm font-medium mb-1">Versi Terbaru (Version Name)</label>
+        <label class="block text-sm font-medium mb-1">Versi Terbaru</label>
         <input type="text" name="app_latest_version_name" required maxlength="32"
                value="{{ old('app_latest_version_name', $settings['app_latest_version_name'] ?? '2.0.2') }}"
                placeholder="Contoh: 2.0.2"
                class="w-full border border-notion-border rounded-md px-3 py-2 text-sm font-mono bg-white">
-        <p class="mt-1 text-xs text-notion-gray">Ditampilkan sebagai informasi versi terbaru pada layar notifikasi update.</p>
       </div>
     </div>
 
     <div>
-      <label class="block text-sm font-medium mb-1">PIN Keluar Darurat (Offline)</label>
+      <label class="block text-sm font-medium mb-1">PIN Darurat</label>
       <input type="text" name="emergency_exit_pin" required minlength="4" maxlength="12" pattern="[0-9]+"
              value="{{ old('emergency_exit_pin', $settings['emergency_exit_pin'] ?? '194508') }}"
              placeholder="Contoh: 194508"
              class="w-full sm:w-64 border border-notion-border rounded-md px-3 py-2 text-sm font-mono tnum bg-white">
-      <p class="mt-1 text-xs text-notion-gray">PIN pengawas untuk keluar darurat saat ujian (4-12 digit angka). Disimpan di perangkat saat siswa login agar tetap bisa dipakai secara offline.</p>
     </div>
 
     <div>
@@ -294,7 +287,6 @@
                class="w-4 h-4 rounded border-notion-border text-notion-blue focus:ring-notion-blue">
         <span class="text-sm font-medium text-notion-text">Wajibkan Update Layar Penuh (Force Update)</span>
       </label>
-      <p class="text-xs text-notion-gray mt-1 ml-6.5">Jika dicentang, aplikasi versi lama (termasuk rilis lama yang belum memiliki layar update) akan ditolak saat login dan diminta memperbarui di Play Store.</p>
     </div>
 
     <div class="pt-2 flex justify-end">
