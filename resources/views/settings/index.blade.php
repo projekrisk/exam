@@ -264,6 +264,15 @@
     </div>
 
     <div>
+      <label class="block text-sm font-medium mb-1">PIN Keluar Darurat (Offline)</label>
+      <input type="text" name="emergency_exit_pin" required minlength="4" maxlength="12" pattern="[0-9]+"
+             value="{{ old('emergency_exit_pin', $settings['emergency_exit_pin'] ?? '194508') }}"
+             placeholder="Contoh: 194508"
+             class="w-full sm:w-64 border border-notion-border rounded-md px-3 py-2 text-sm font-mono tnum bg-white">
+      <p class="mt-1 text-xs text-notion-gray">PIN pengawas untuk keluar darurat saat ujian (4-12 digit angka). Disimpan di perangkat saat siswa login agar tetap bisa dipakai secara offline.</p>
+    </div>
+
+    <div>
       <label class="block text-sm font-medium mb-1">Link Google Play Store</label>
       <input type="url" name="app_playstore_url" maxlength="500"
              value="{{ old('app_playstore_url', $settings['app_playstore_url'] ?? 'https://play.google.com/store/apps/details?id=com.smartm1.exambro') }}"

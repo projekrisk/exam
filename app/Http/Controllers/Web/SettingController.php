@@ -130,6 +130,9 @@ class SettingController extends Controller
             'app_latest_version_name' => ['required', 'string', 'max:32'],
             'app_playstore_url' => ['nullable', 'url', 'max:500'],
             'app_update_message' => ['nullable', 'string', 'max:500'],
+            'emergency_exit_pin' => ['required', 'string', 'min:4', 'max:12', 'regex:/^[0-9]+$/'],
+        ], [
+            'emergency_exit_pin.regex' => 'PIN darurat hanya boleh berisi angka (4-12 digit).',
         ]);
 
         $playstoreUrl = trim((string) ($validated['app_playstore_url'] ?? ''));
@@ -142,9 +145,10 @@ class SettingController extends Controller
         AppSetting::setValue('app_playstore_url', $playstoreUrl);
         AppSetting::setValue('app_update_message', trim((string) ($validated['app_update_message'] ?? '')));
         AppSetting::setValue('app_force_update', $request->boolean('app_force_update') ? '1' : '0');
+        AppSetting::setValue('emergency_exit_pin', trim($validated['emergency_exit_pin']));
 
         return redirect()->route('settings.index', ['tab' => 'aplikasi'])
-            ->with('toast_success', 'Pengaturan versi aplikasi berhasil disimpan.');
+            ->with('toast_success', 'Pengaturan versi aplikasi dan PIN darurat berhasil disimpan.');
     }
 
     public function resetStudents(Request $request): RedirectResponse

@@ -67,6 +67,7 @@ class StudentAuthController extends Controller
         return response()->json([
             'token' => $token,
             'server_time_ms' => now()->getTimestampMs(),
+            'emergency_exit_pin' => (string) (($settings['emergency_exit_pin'] ?? '') !== '' ? $settings['emergency_exit_pin'] : '194508'),
             'student' => [
                 'id' => $student->id,
                 'nis' => $student->nis,
