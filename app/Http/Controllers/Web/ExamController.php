@@ -513,6 +513,44 @@ class ExamController extends Controller
         return back()->with('toast_success', "Ujian {$attempt->student->name} dipaksa selesai & dinilai.");
     }
 
+    public function bulkForceSubmit(Request $request, Exam $exam, ExamScoringService $scoringService): RedirectResponse
+    {
+        $this->authorizeExamAccess($request, $exam);
+
+        $validated = $request->validate([
+            'attempt_ids' => ['nullable', 'array'],
+            'attempt_ids.*' => ['integer'],
+        ]);
+
+        $query = ExamAttempt::with('student')
+            ->where('exam_id', $exam->id)
+            ->whereIn('status', ['in_progress', 'locked']);
+
+        if (! empty($validated['attempt_ids'])) {
+            $query->whereIn('id', $validated['attempt_ids']);
+        }
+
+        $attempts = $query->get();
+
+        if ($attempts->isEmpty()) {
+            return back()->with('toast_error', 'Tidak ada peserta aktif/terkunci yang dapat dipaksa selesai.');
+        }
+
+        $now = now();
+        DB::transaction(function () use ($attempts, $scoringService, $now) {
+            foreach ($attempts as $attempt) {
+                $attempt->update([
+                    'status' => 'auto_submitted',
+                    'submitted_at' => $now,
+                    'receipt_code' => $attempt->receipt_code ?? ('EXM-' . strtoupper(Str::random(4)) . '-' . strtoupper(Str::random(4))),
+                ]);
+                $scoringService->gradeAttempt($attempt);
+            }
+        });
+
+        return back()->with('toast_success', "Berhasil memaksa selesai & menilai {$attempts->count()} peserta ujian.");
+    }
+
     public function grade(Request $request, Exam $exam): View|RedirectResponse
     {
         $this->authorizeExamAccess($request, $exam);

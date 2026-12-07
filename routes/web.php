@@ -110,6 +110,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/sesi-ujian/{attempt}/reset-perangkat', [ExamController::class, 'resetDevice'])->name('attempts.reset-device');
     Route::post('/sesi-ujian/{attempt}/buka-kunci', [ExamController::class, 'unlockAttempt'])->name('attempts.unlock');
     Route::post('/sesi-ujian/{attempt}/paksa-selesai', [ExamController::class, 'forceSubmit'])->name('attempts.force-submit');
+    Route::post('/ujian/{exam}/paksa-selesai-massal', [ExamController::class, 'bulkForceSubmit'])->name('exams.bulk-force-submit');
 
     Route::get('/ujian/{exam}/koreksi', [ExamController::class, 'grade'])->name('exams.grade')->middleware('role:super_admin,admin,panitia,guru');
     Route::post('/sesi-ujian/{attempt}/koreksi', [ExamController::class, 'saveEssayGrade'])->name('attempts.grade')->middleware('role:super_admin,admin,panitia,guru');

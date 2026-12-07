@@ -74,6 +74,17 @@
       <i data-lucide="user-x" class="w-4 h-4 text-notion-red"></i> Absen
     </a>
     @php
+      $activeForceCount = ($summary['in_progress'] ?? 0) + ($summary['locked'] ?? 0);
+    @endphp
+    @if($activeForceCount > 0)
+    <form method="POST" action="{{ route('exams.bulk-force-submit', $exam) }}" onsubmit="return handleConfirmSubmit(event, 'Paksa selesaikan seluruh {{ $activeForceCount }} peserta yang masih mengerjakan atau terkunci pada ujian ini?', 'Konfirmasi Paksa Selesai Semua', 'Ya, Selesaikan Semua', 'danger')">
+      @csrf
+      <button type="submit" class="px-3 py-1.5 bg-notion-redBg border border-red-200 text-notion-red rounded-md text-sm font-medium hover:bg-notion-red hover:text-white transition-colors flex items-center gap-1.5">
+        <i data-lucide="log-out" class="w-4 h-4"></i> Paksa Selesai Semua ({{ $activeForceCount }})
+      </button>
+    </form>
+    @endif
+    @php
       $canExportMonitor = $exam->effectiveStatus() === 'finished' && ($exam->execution_mode === 'mandiri' || !auth()->user()->isGuru() || $exam->scores_released);
     @endphp
     @if($canExportMonitor)
@@ -163,13 +174,35 @@
   </div>
 </form>
 
+<div id="bulk-force-bar" class="hidden bg-red-50 border border-red-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
+  <div class="flex items-center gap-2 text-sm text-notion-red font-medium">
+    <i data-lucide="check-square" class="w-4 h-4"></i>
+    <span><strong id="bulk-force-count">0</strong> peserta dipilih</span>
+  </div>
+  <div class="flex items-center gap-2">
+    <button type="button" onclick="clearBulkForceChecks()" class="px-3 py-1.5 bg-white border border-notion-border text-notion-text rounded-md text-sm hover:bg-notion-hover">
+      Batal Pilih
+    </button>
+    <form id="bulk-force-selected-form" method="POST" action="{{ route('exams.bulk-force-submit', $exam) }}" onsubmit="return submitBulkForceSelected(event)">
+      @csrf
+      <div id="bulk-force-inputs"></div>
+      <button type="submit" class="px-3 py-1.5 bg-notion-red text-white rounded-md text-sm font-medium hover:bg-red-700 flex items-center gap-1.5">
+        <i data-lucide="log-out" class="w-4 h-4"></i> Paksa Selesai Terpilih
+      </button>
+    </form>
+  </div>
+</div>
+
 <div class="border border-notion-border rounded-lg bg-white shadow-sm">
 
   <div class="hidden md:block">
     <table class="w-full table-fixed text-left text-sm">
       <thead class="bg-notion-sidebar text-notion-gray border-b border-notion-border">
         <tr>
-          <th class="py-3 px-3 font-medium w-[23%]">Siswa</th>
+          <th class="py-3 px-3 w-10 text-center">
+            <input type="checkbox" id="bulk-force-select-all" onchange="toggleAllForceChecks(this.checked)" class="w-4 h-4 rounded border-notion-border text-notion-red focus:ring-notion-red cursor-pointer" title="Pilih semua peserta aktif">
+          </th>
+          <th class="py-3 px-3 font-medium w-[22%]">Siswa</th>
           <th class="py-3 px-3 font-medium w-[13%]">Kelas / Ruang</th>
           <th class="py-3 px-3 font-medium w-[17%]">Progres</th>
           <th class="py-3 px-3 font-medium w-[15%]">Status</th>
@@ -184,8 +217,14 @@
           $att = $attemptsByStudent->get($student->id);
           $answered = (int) ($att?->answered_count ?? 0);
           $pct = $totalQuestions > 0 ? min(100, (int) round(($answered / $totalQuestions) * 100)) : 0;
+          $canBulkForce = $att && !in_array($att->status, ['submitted', 'auto_submitted']);
         @endphp
         <tr class="hover:bg-notion-hover/50">
+          <td class="py-3 px-3 text-center">
+            @if($canBulkForce)
+              <input type="checkbox" value="{{ $att->id }}" onchange="updateBulkForceBar()" class="bulk-force-check w-4 h-4 rounded border-notion-border text-notion-red focus:ring-notion-red cursor-pointer">
+            @endif
+          </td>
           <td class="py-3 px-3">
             <div class="relative group block w-full">
               <button type="button"
@@ -281,7 +320,7 @@
         </tr>
         @empty
         <tr>
-          <td colspan="7" class="py-10 text-center text-notion-gray text-sm">Tidak ada data peserta yang sesuai.</td>
+          <td colspan="8" class="py-10 text-center text-notion-gray text-sm">Tidak ada data peserta yang sesuai.</td>
         </tr>
         @endforelse
       </tbody>
@@ -466,6 +505,53 @@
     setInterval(syncToken, 15000);
   })();
   @endif
+
+  function updateBulkForceBar() {
+    const checks = Array.from(document.querySelectorAll('.bulk-force-check'));
+    const checked = checks.filter(c => c.checked);
+    const bar = document.getElementById('bulk-force-bar');
+    const countEl = document.getElementById('bulk-force-count');
+    const selectAll = document.getElementById('bulk-force-select-all');
+    if (countEl) countEl.textContent = String(checked.length);
+    if (bar) bar.classList.toggle('hidden', checked.length === 0);
+    if (selectAll) {
+      selectAll.checked = checks.length > 0 && checked.length === checks.length;
+      selectAll.indeterminate = checked.length > 0 && checked.length < checks.length;
+    }
+  }
+
+  function toggleAllForceChecks(state) {
+    document.querySelectorAll('.bulk-force-check').forEach(c => { c.checked = state; });
+    updateBulkForceBar();
+  }
+
+  function clearBulkForceChecks() {
+    toggleAllForceChecks(false);
+  }
+
+  function submitBulkForceSelected(event) {
+    const checked = Array.from(document.querySelectorAll('.bulk-force-check:checked'));
+    if (checked.length === 0) {
+      event.preventDefault();
+      return false;
+    }
+    const container = document.getElementById('bulk-force-inputs');
+    container.innerHTML = '';
+    checked.forEach(c => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'attempt_ids[]';
+      input.value = c.value;
+      container.appendChild(input);
+    });
+    return handleConfirmSubmit(
+      event,
+      `Paksa selesaikan ${checked.length} peserta yang dipilih sekarang?`,
+      'Konfirmasi Paksa Selesai Terpilih',
+      'Ya, Selesaikan',
+      'danger'
+    );
+  }
 </script>
 @endpush
 @endsection
