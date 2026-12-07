@@ -13,7 +13,7 @@ class StudentAuthController extends Controller
 {
     public function appVersion(): JsonResponse
     {
-        $payload = Cache::remember('api_app_version_payload', 60, function () {
+        $buildPayload = static function (): array {
             $settings = AppSetting::allMap();
 
             return [
@@ -27,7 +27,13 @@ class StudentAuthController extends Controller
                     ? $settings['app_update_message']
                     : 'Versi aplikasi Exambro Anda sudah usang. Silakan perbarui aplikasi melalui Google Play Store untuk melanjutkan.'),
             ];
-        });
+        };
+
+        try {
+            $payload = Cache::remember('api_app_version_payload', 60, $buildPayload);
+        } catch (\Throwable) {
+            $payload = $buildPayload();
+        }
 
         return response()->json($payload);
     }

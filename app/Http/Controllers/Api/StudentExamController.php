@@ -24,39 +24,9 @@ class StudentExamController extends Controller
         $student = $request->user();
         $now = now();
 
-        $todayExams = Cache::remember('api_exams_today_catalog', 15, function () use ($now) {
-            return Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
-                ->whereIn('status', ['scheduled', 'active', 'finished'])
-                ->where('end_at', '>=', $now->copy()->startOfDay())
-                ->orderByDesc('start_at')
-                ->get();
-        });
-
-        $pastAttemptExamIds = ExamAttempt::where('student_id', $student->id)
-            ->whereNotIn('exam_id', $todayExams->pluck('id'))
-            ->pluck('exam_id');
-
-        $pastExams = $pastAttemptExamIds->isEmpty()
-            ? collect()
-            : Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
-                ->whereIn('status', ['scheduled', 'active', 'finished'])
-                ->whereIn('id', $pastAttemptExamIds)
-                ->orderByDesc('start_at')
-                ->get();
-
-        $exams = $todayExams->concat($pastExams)
-            ->sortByDesc('start_at')
-            ->filter(fn (Exam $exam) => $exam->isAvailableForClass($student->kelas))
-            ->values();
-
-        $attempts = ExamAttempt::where('student_id', $student->id)
-            ->whereIn('exam_id', $exams->pluck('id'))
-            ->get()
-            ->keyBy('exam_id');
-
-        $data = $exams->map(function (Exam $exam) use ($attempts, $now) {
-
-            $attempt = $attempts->get($exam->id);
+        $mapExamRow = static function (Exam $exam): array {
+            $bankTargets = $exam->questionBank ? ($exam->questionBank->target_classes ?? []) : null;
+            $examTargets = $exam->target_classes ?? [];
 
             return [
                 'id' => $exam->id,
@@ -65,27 +35,126 @@ class StudentExamController extends Controller
                 'execution_mode' => $exam->execution_mode,
                 'session_name' => $exam->session_name,
                 'start_at' => $exam->start_at->toIso8601String(),
+                'start_at_ts' => $exam->start_at->getTimestamp(),
                 'end_at' => $exam->end_at->toIso8601String(),
-                'duration_minutes' => $exam->duration_minutes,
-                'require_token' => $exam->require_token,
+                'end_at_ts' => $exam->end_at->getTimestamp(),
+                'status' => $exam->status,
+                'duration_minutes' => (int) $exam->duration_minutes,
+                'require_token' => (bool) $exam->require_token,
                 'violation_mode' => $exam->violation_mode,
-                'max_violations' => $exam->max_violations,
-                'is_open' => $exam->effectiveStatus() === 'ongoing',
+                'max_violations' => (int) $exam->max_violations,
+                'scores_released' => (bool) $exam->scores_released,
+                'show_score' => (bool) $exam->show_score,
+                'bank_targets' => is_array($bankTargets) ? $bankTargets : null,
+                'exam_targets' => is_array($examTargets) ? $examTargets : [],
+            ];
+        };
+
+        $fetchTodayExams = static function () use ($now, $mapExamRow): array {
+            return Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
+                ->whereIn('status', ['scheduled', 'active', 'finished'])
+                ->where('end_at', '>=', $now->copy()->startOfDay())
+                ->orderByDesc('start_at')
+                ->get()
+                ->map($mapExamRow)
+                ->values()
+                ->all();
+        };
+
+        try {
+            $todayExams = Cache::remember('api_exams_today_catalog_v2', 15, $fetchTodayExams);
+        } catch (\Throwable) {
+            $todayExams = $fetchTodayExams();
+        }
+
+        $todayIds = array_column($todayExams, 'id');
+
+        $pastAttemptExamIds = ExamAttempt::where('student_id', $student->id)
+            ->when(! empty($todayIds), fn ($q) => $q->whereNotIn('exam_id', $todayIds))
+            ->pluck('exam_id');
+
+        $pastExams = $pastAttemptExamIds->isEmpty()
+            ? []
+            : Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
+                ->whereIn('status', ['scheduled', 'active', 'finished'])
+                ->whereIn('id', $pastAttemptExamIds)
+                ->orderByDesc('start_at')
+                ->get()
+                ->map($mapExamRow)
+                ->values()
+                ->all();
+
+        $kelas = (string) $student->kelas;
+        $exams = collect(array_merge($todayExams, $pastExams))
+            ->sortByDesc('start_at_ts')
+            ->filter(function (array $row) use ($kelas): bool {
+                if ($row['bank_targets'] !== null && ! empty($row['bank_targets']) && ! in_array('ALL', $row['bank_targets'], true)) {
+                    if (! in_array($kelas, $row['bank_targets'], true)) {
+                        return false;
+                    }
+                }
+                $targets = $row['exam_targets'];
+                if (empty($targets) || in_array('ALL', $targets, true)) {
+                    return true;
+                }
+
+                return in_array($kelas, $targets, true);
+            })
+            ->values();
+
+        $attempts = ExamAttempt::where('student_id', $student->id)
+            ->whereIn('exam_id', $exams->pluck('id'))
+            ->get()
+            ->keyBy('exam_id');
+
+        $nowTs = $now->getTimestamp();
+        $data = $exams->map(function (array $row) use ($attempts, $nowTs) {
+            $attempt = $attempts->get($row['id']);
+            $isOpen = $row['status'] !== 'draft'
+                && $row['status'] !== 'finished'
+                && $nowTs >= $row['start_at_ts']
+                && $nowTs <= $row['end_at_ts'];
+
+            return [
+                'id' => $row['id'],
+                'title' => $row['title'],
+                'subject' => $row['subject'],
+                'execution_mode' => $row['execution_mode'],
+                'session_name' => $row['session_name'],
+                'start_at' => $row['start_at'],
+                'end_at' => $row['end_at'],
+                'duration_minutes' => $row['duration_minutes'],
+                'require_token' => $row['require_token'],
+                'violation_mode' => $row['violation_mode'],
+                'max_violations' => $row['max_violations'],
+                'is_open' => $isOpen,
                 'attempt' => $attempt ? [
                     'id' => $attempt->id,
                     'status' => $attempt->status,
                     'receipt_code' => $attempt->receipt_code,
-                    'final_score' => ($exam->scores_released || $exam->show_score) && $attempt->grading_status === 'final' ? (int) round((float) $attempt->final_score) : null,
-                    'can_review' => in_array($attempt->status, ['submitted', 'auto_submitted'], true) && ($exam->scores_released || $exam->show_score),
+                    'final_score' => ($row['scores_released'] || $row['show_score']) && $attempt->grading_status === 'final' ? (int) round((float) $attempt->final_score) : null,
+                    'can_review' => in_array($attempt->status, ['submitted', 'auto_submitted'], true) && ($row['scores_released'] || $row['show_score']),
                 ] : null,
             ];
         });
 
-        $blacklistedApps = Cache::remember('api_blacklisted_apps_active', 60, function () {
+        $fetchBlacklisted = static function (): array {
             return BlacklistedApp::where('is_active', true)
                 ->orderBy('app_name')
-                ->get(['app_name', 'package_name']);
-        });
+                ->get(['app_name', 'package_name'])
+                ->map(fn (BlacklistedApp $app) => [
+                    'app_name' => $app->app_name,
+                    'package_name' => $app->package_name,
+                ])
+                ->values()
+                ->all();
+        };
+
+        try {
+            $blacklistedApps = Cache::remember('api_blacklisted_apps_active_v2', 60, $fetchBlacklisted);
+        } catch (\Throwable) {
+            $blacklistedApps = $fetchBlacklisted();
+        }
 
         return response()->json([
             'server_time_ms' => $now->getTimestampMs(),
