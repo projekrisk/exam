@@ -24,14 +24,28 @@ class StudentExamController extends Controller
         $student = $request->user();
         $now = now();
 
-        $exams = Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
-            ->whereIn('status', ['scheduled', 'active', 'finished'])
-            ->where(function ($q) use ($now, $student) {
-                $q->where('end_at', '>=', $now->copy()->startOfDay())
-                    ->orWhereHas('attempts', fn ($aq) => $aq->where('student_id', $student->id));
-            })
-            ->orderByDesc('start_at')
-            ->get()
+        $todayExams = Cache::remember('api_exams_today_catalog', 15, function () use ($now) {
+            return Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
+                ->whereIn('status', ['scheduled', 'active', 'finished'])
+                ->where('end_at', '>=', $now->copy()->startOfDay())
+                ->orderByDesc('start_at')
+                ->get();
+        });
+
+        $pastAttemptExamIds = ExamAttempt::where('student_id', $student->id)
+            ->whereNotIn('exam_id', $todayExams->pluck('id'))
+            ->pluck('exam_id');
+
+        $pastExams = $pastAttemptExamIds->isEmpty()
+            ? collect()
+            : Exam::with(['subject:id,code,name', 'questionBank:id,target_classes'])
+                ->whereIn('status', ['scheduled', 'active', 'finished'])
+                ->whereIn('id', $pastAttemptExamIds)
+                ->orderByDesc('start_at')
+                ->get();
+
+        $exams = $todayExams->concat($pastExams)
+            ->sortByDesc('start_at')
             ->filter(fn (Exam $exam) => $exam->isAvailableForClass($student->kelas))
             ->values();
 
@@ -67,9 +81,11 @@ class StudentExamController extends Controller
             ];
         });
 
-        $blacklistedApps = BlacklistedApp::where('is_active', true)
-            ->orderBy('app_name')
-            ->get(['app_name', 'package_name']);
+        $blacklistedApps = Cache::remember('api_blacklisted_apps_active', 60, function () {
+            return BlacklistedApp::where('is_active', true)
+                ->orderBy('app_name')
+                ->get(['app_name', 'package_name']);
+        });
 
         return response()->json([
             'server_time_ms' => $now->getTimestampMs(),

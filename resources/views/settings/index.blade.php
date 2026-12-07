@@ -26,7 +26,7 @@
   </a>
   <a href="{{ route('settings.index', ['tab' => 'aplikasi']) }}"
      class="shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 {{ $tab === 'aplikasi' ? 'border-notion-blue text-notion-blue' : 'border-transparent text-notion-gray hover:text-notion-text' }}">
-    <i data-lucide="smartphone" class="w-4 h-4"></i> Versi Aplikasi
+    <i data-lucide="smartphone" class="w-4 h-4"></i> Versi
   </a>
   <a href="{{ route('settings.index', ['tab' => 'reset']) }}"
      class="shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 {{ $tab === 'reset' ? 'border-notion-red text-notion-red' : 'border-transparent text-notion-gray hover:text-notion-red' }}">
@@ -47,7 +47,7 @@
               <img src="{{ asset('uploads/soal/' . $settings['school_logo_path']) }}" alt="Logo Sekolah" class="max-w-full max-h-full object-contain">
             </div>
             <div class="min-w-0">
-              <p class="text-sm font-semibold text-notion-text">Logo Instansi Aktif</p>
+              <p class="text-sm font-semibold text-notion-text">Logo Instansi</p>
               <p class="text-xs text-notion-gray mt-0.5">Ditampilkan pada kop kartu ujian &amp; dokumen.</p>
             </div>
           </div>
@@ -291,7 +291,7 @@
 
     <div class="pt-2 flex justify-end">
       <button type="submit" class="px-4 py-2 bg-notion-blue text-white rounded-md text-sm font-medium hover:bg-notion-blueHover transition-colors flex items-center gap-2">
-        <i data-lucide="save" class="w-4 h-4"></i> Simpan Versi Aplikasi
+        <i data-lucide="save" class="w-4 h-4"></i> Simpan Versi
       </button>
     </div>
   </form>

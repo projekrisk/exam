@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -102,6 +103,7 @@ class SettingController extends Controller
             'package_name' => trim($validated['package_name']),
             'is_active' => true,
         ]);
+        Cache::forget('api_blacklisted_apps_active');
 
         return redirect()->route('settings.index', ['tab' => 'applist'])
             ->with('toast_success', 'Aplikasi berhasil ditambahkan ke daftar blacklist.');
@@ -110,6 +112,7 @@ class SettingController extends Controller
     public function toggleBlacklistedApp(BlacklistedApp $blacklistedApp): RedirectResponse
     {
         $blacklistedApp->update(['is_active' => ! $blacklistedApp->is_active]);
+        Cache::forget('api_blacklisted_apps_active');
 
         return redirect()->route('settings.index', ['tab' => 'applist'])
             ->with('toast_success', 'Status aplikasi blacklist diperbarui.');
@@ -118,6 +121,7 @@ class SettingController extends Controller
     public function destroyBlacklistedApp(BlacklistedApp $blacklistedApp): RedirectResponse
     {
         $blacklistedApp->delete();
+        Cache::forget('api_blacklisted_apps_active');
 
         return redirect()->route('settings.index', ['tab' => 'applist'])
             ->with('toast_success', 'Aplikasi dihapus dari daftar blacklist.');
@@ -146,6 +150,7 @@ class SettingController extends Controller
         AppSetting::setValue('app_update_message', trim((string) ($validated['app_update_message'] ?? '')));
         AppSetting::setValue('app_force_update', $request->boolean('app_force_update') ? '1' : '0');
         AppSetting::setValue('emergency_exit_pin', trim($validated['emergency_exit_pin']));
+        Cache::forget('api_app_version_payload');
 
         return redirect()->route('settings.index', ['tab' => 'aplikasi'])
             ->with('toast_success', 'Pengaturan versi aplikasi dan PIN darurat berhasil disimpan.');

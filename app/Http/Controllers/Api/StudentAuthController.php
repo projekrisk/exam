@@ -7,24 +7,29 @@ use App\Models\AppSetting;
 use App\Models\Student;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class StudentAuthController extends Controller
 {
     public function appVersion(): JsonResponse
     {
-        $settings = AppSetting::allMap();
+        $payload = Cache::remember('api_app_version_payload', 60, function () {
+            $settings = AppSetting::allMap();
 
-        return response()->json([
-            'min_version_code' => (int) ($settings['app_min_version_code'] ?? 1),
-            'latest_version_name' => (string) ($settings['app_latest_version_name'] ?? '1.0.0'),
-            'force_update' => ($settings['app_force_update'] ?? '0') === '1',
-            'playstore_url' => (string) (($settings['app_playstore_url'] ?? '') !== ''
-                ? $settings['app_playstore_url']
-                : 'https://play.google.com/store/apps/details?id=com.smartm1.exambro'),
-            'update_message' => (string) (($settings['app_update_message'] ?? '') !== ''
-                ? $settings['app_update_message']
-                : 'Versi aplikasi Exambro Anda sudah usang. Silakan perbarui aplikasi melalui Google Play Store untuk melanjutkan.'),
-        ]);
+            return [
+                'min_version_code' => (int) ($settings['app_min_version_code'] ?? 1),
+                'latest_version_name' => (string) ($settings['app_latest_version_name'] ?? '1.0.0'),
+                'force_update' => ($settings['app_force_update'] ?? '0') === '1',
+                'playstore_url' => (string) (($settings['app_playstore_url'] ?? '') !== ''
+                    ? $settings['app_playstore_url']
+                    : 'https://play.google.com/store/apps/details?id=com.smartm1.exambro'),
+                'update_message' => (string) (($settings['app_update_message'] ?? '') !== ''
+                    ? $settings['app_update_message']
+                    : 'Versi aplikasi Exambro Anda sudah usang. Silakan perbarui aplikasi melalui Google Play Store untuk melanjutkan.'),
+            ];
+        });
+
+        return response()->json($payload);
     }
 
     public function login(Request $request): JsonResponse
